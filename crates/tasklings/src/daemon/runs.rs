@@ -1316,8 +1316,11 @@ fn launch_agent(
              for the user before doing something, don't do that thing: treat it as refused, \
              leave it undone, and carry on with the rest. (Publishing is the exception: still \
              use the `checkpoint` tool, which waits for the user.) Anything refused is refused \
-             for this run: don't look for another way around it. When you finish, list what you \
-             left undone or was refused.\n\n{prompt}",
+             for this run: don't look for another way around it. If a value or file the steps \
+             need isn't where the recipe says, or what's there doesn't fit (another date, version \
+             or kind), don't use something else in its place: leave the steps that need it undone \
+             and say exactly what was missing and where you looked. When you finish, list what \
+             you left undone or was refused.\n\n{prompt}",
             why = match run.started_by {
                 StartedBy::Event => "a required check failed on a pull request",
                 _ => "on a schedule",
@@ -1466,7 +1469,10 @@ fn launch_in_folder(
             "This run started on its own, on a schedule; nobody is watching it. Don't ask the \
              user anything or wait for them. Anything that would need the user's OK is refused \
              for this run: leave it undone, carry on with the rest, and don't look for another \
-             way around it. Moving, renaming or deleting files already in `{folder}` needs the \
+             way around it. If a value or file the steps need isn't where the recipe says, or \
+             what's there doesn't fit (another date, version or kind), don't use something else \
+             in its place: leave the steps that need it undone and say exactly what was missing \
+             and where you looked. Moving, renaming or deleting files already in `{folder}` needs the \
              user, so it's refused too: where a step says to, try it once with plain `mv` or \
              `rm` naming each file, so the user sees what was refused. The run ends when your turn \
              does, so finish everything first, and in your summary list what you left undone or \

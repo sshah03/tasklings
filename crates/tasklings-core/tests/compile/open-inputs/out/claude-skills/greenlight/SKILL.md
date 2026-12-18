@@ -15,7 +15,7 @@ Fixes red CI on one of the user's branches: finds the first real failure, fixes 
 Arguments: $ARGUMENTS (in order: branch, package, run_id). Use the default for any that are missing; ask for any without one.
 
 - `branch`: default current_branch
-- `package`: different each time, from the failing test's path
+- `package`: different each time, from the failing test's path. If it isn't there, or what's there doesn't fit (another date, version or kind), don't use something else in its place: ask the user
 - `run_id`: different each time; ask the user
 
 ## Rules

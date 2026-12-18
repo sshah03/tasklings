@@ -234,7 +234,16 @@ fn body(t: &Taskling, engine: Engine, run: bool) -> String {
         for input in &t.inputs {
             match (input.default.trim().is_empty(), &input.from) {
                 (true, Some(from)) => {
-                    let _ = write!(out, "- `{}`: different each time, from {from}", input.name);
+                    // A run once found a CSV of the wrong week where last
+                    // week's should have been, saw the dates didn't fit, and
+                    // used it anyway.
+                    let _ = write!(
+                        out,
+                        "- `{}`: different each time, from {from}. If it isn't there, or what's \
+                         there doesn't fit (another date, version or kind), don't use something \
+                         else in its place: ask the user",
+                        input.name
+                    );
                 }
                 (true, None) => {
                     let _ = write!(out, "- `{}`: different each time; ask the user", input.name);

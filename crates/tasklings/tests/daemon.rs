@@ -4113,6 +4113,11 @@ fn a_schedule_runs_once_per_slot_and_only_what_the_user_agreed_to() {
     );
     // What needs the user is left undone, not done without asking.
     assert!(prompt.contains("don't do that thing"), "{prompt}");
+    // An input it can't find, or one that doesn't fit, isn't swapped for another.
+    assert!(
+        prompt.contains("don't use something else in its place"),
+        "{prompt}"
+    );
     let launch = fs::read_to_string(home.0.join(format!("runs/{id}/launch.sh"))).unwrap();
     assert!(launch.contains("'--tools' 'Bash,"), "{launch}");
     assert!(
@@ -5397,6 +5402,10 @@ fn a_scheduled_folder_run_closes_when_its_agent_finishes() {
     let prompt = fs::read_to_string(home.0.join(format!("runs/{id}/prompt.md"))).unwrap();
     assert!(
         prompt.starts_with("This run started on its own, on a schedule; nobody is watching it."),
+        "{prompt}"
+    );
+    assert!(
+        prompt.contains("don't use something else in its place"),
         "{prompt}"
     );
     let policy: Value = serde_json::from_str(
