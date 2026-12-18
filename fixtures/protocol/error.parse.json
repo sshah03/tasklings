@@ -1,0 +1,8 @@
+{
+  "error": {
+    "code": -32700,
+    "message": "the message isn't valid JSON"
+  },
+  "id": null,
+  "jsonrpc": "2.0"
+}

@@ -1,0 +1,11 @@
+format = 1
+name = "typo"
+version = 1
+engine = "claude"
+description = "Has a misspelled field."
+done_when = "Done."
+steps = ["Do it"]
+asumed = ["misspelled"]
+
+[trigger]
+kind = "manual"

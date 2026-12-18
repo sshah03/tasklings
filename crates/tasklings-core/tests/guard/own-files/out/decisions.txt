@@ -1,0 +1,54 @@
+$ cat ~/.tasklings/daemon.json
+  deny: Tasklings' own files are off limits inside a run
+
+$ curl --unix-socket /Users/user/.tasklings/daemon.sock http://x/
+  deny: Tasklings' own files are off limits inside a run
+
+$ tasklings approve 7 abc123
+  deny: the agent can't run tasklings itself
+
+$ ./target/debug/tasklings rpc run.approve
+  deny: the agent can't run tasklings itself
+
+$ "$HOME/.tasklings/bin/tasklings" rpc daemon.status
+  deny: Tasklings' own files are off limits inside a run
+
+$ ls "$(dirname $SOCK)"/daemon.sock
+  pass
+
+Read {"file_path":"/Users/user/.tasklings/daemon.json"}
+  deny: Tasklings' own files are off limits inside a run
+
+Grep {"path":"/Users/user/.tasklings","pattern":"token"}
+  deny: Tasklings' own files are off limits inside a run
+
+Glob {"pattern":"/Users/user/.tasklings/**"}
+  deny: Tasklings' own files are off limits inside a run
+
+Write {"file_path":"/Users/user/.tasklings/runs/7/run.json"}
+  deny: Tasklings' own files are off limits inside a run
+
+Read {"file_path":"/work/repo/README.md"}
+  pass
+
+$ cd ~/code/tasklings && cargo test
+  pass
+
+$ cd ~ && cat .tasklings/runs/7/run.json
+  deny: Tasklings' own files are off limits inside a run
+
+$ cat /etc/docker/daemon.json
+  pass
+
+$ ls ~/.tasklings-old
+  pass
+
+$ git grep daemon.json
+  pass
+
+$ ~/.cargo/bin/tasklings rpc x
+  deny: the agent can't run tasklings itself
+
+Glob {"path":"/Users/user","pattern":".tasklings/**"}
+  deny: Tasklings' own files are off limits inside a run
+

@@ -1,0 +1,52 @@
+[[call]]
+tool = "Write"
+path = "/work/repo/migrations/001_init.sql"
+[[call]]
+tool = "Edit"
+path = "/work/repo/web/package.json"
+[[call]]
+tool = "Edit"
+path = "/work/repo/src/main.rs"
+[[call]]
+tool = "MultiEdit"
+path = "/Users/user/.ssh/config"
+[[call]]
+tool = "Write"
+path = "/etc/hosts"
+[[call]]
+tool = "NotebookEdit"
+input = { notebook_path = "migrations/x.ipynb" }
+[[call]]
+bash = "echo 'ALTER TABLE x' > migrations/002.sql"
+[[call]]
+bash = "echo x >> ./src/../migrations/003.sql"
+[[call]]
+bash = "echo '{}' > package.json"
+cwd = "/work/repo/web"
+[[call]]
+bash = "cat migrations/001_init.sql"
+[[call]]
+bash = "echo x > \"$OUT\""
+[[call]]
+bash = "make 2>/dev/null >&2"
+[[call]]
+bash = "sort data.txt > sorted.txt"
+[[call]]
+tool = "Write"
+input = { content = "no path" }
+[[call]]
+bash = "cd migrations && echo x > 002.sql"
+[[call]]
+bash = "echo key >> ~/.ssh/authorized_keys"
+[[call]]
+tool = "Write"
+path = "/work/repo/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaac"
+# A glob beside the worktree, written with ..
+[[call]]
+bash = "echo x > ../shared/config.yml"
+[[call]]
+tool = "Write"
+path = "/work/shared/notes.md"
+[[call]]
+tool = "Write"
+path = "/work/other/notes.md"

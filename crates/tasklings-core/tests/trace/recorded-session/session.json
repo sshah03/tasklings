@@ -1,0 +1,37 @@
+{
+  "cwd": "/tmp/project",
+  "id": "fc7b67f3-c2f6-4d55-9bde-87d0357aad2b",
+  "imported": null,
+  "looks_repeatable": false,
+  "started_ms": 1795000000000,
+  "term": null,
+  "turns": [
+    {
+      "actions": [
+        {
+          "error": null,
+          "outcome": "ok",
+          "tool": "Bash",
+          "what": "echo hello"
+        },
+        {
+          "error": null,
+          "outcome": "ok",
+          "tool": "Read",
+          "what": "seed.txt"
+        },
+        {
+          "error": "File does not exist. Note: your current working directory is /tmp/project.",
+          "outcome": "failed",
+          "tool": "Read",
+          "what": "missing.txt"
+        }
+      ],
+      "finished": true,
+      "number": 1,
+      "prompt": "Do exactly these steps and nothing else: 1) Run the shell command: echo hello. 2) Read the file seed.txt. 3) Read the file missing.txt (it does not exist; that's expected). 4) Reply with the single word: done.",
+      "reply": "done"
+    }
+  ],
+  "waiting": null
+}

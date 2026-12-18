@@ -1,0 +1,215 @@
+# A folder run: it works in /Users/user/Walks (the pane starts there) and
+# writes in this run's own folder under it.
+[[call]]
+tool = "Write"
+path = "/Users/user/Walks/walk-2026-12-16-1400/walk.md"
+cwd = "/Users/user/Walks"
+[[call]]
+tool = "Write"
+path = "walk-2026-12-16-1400/data/forecast.xml"
+cwd = "/Users/user/Walks"
+[[call]]
+bash = "python3 parse.py > walk-2026-12-16-1400/hours.txt 2>/dev/null"
+cwd = "/Users/user/Walks"
+[[call]]
+bash = "cd walk-2026-12-16-1400 && echo ok > done.txt"
+cwd = "/Users/user/Walks"
+[[call]]
+bash = 'for f in walk-2026-12-16-1400/*.csv; do echo "$f $(($(wc -l < "$f") - 1))"; done'
+cwd = "/Users/user/Walks"
+[[call]]
+bash = "echo $(( $(rm notes.txt; echo 1) + 1 ))"
+cwd = "/Users/user/Walks"
+[[call]]
+bash = "rm $'notes\\n.txt'"
+cwd = "/Users/user/Walks"
+# An earlier run's note, the folder itself, and anywhere else: asks.
+[[call]]
+tool = "Edit"
+path = "/Users/user/Walks/walk-2026-12-15-1400/walk.md"
+cwd = "/Users/user/Walks"
+[[call]]
+tool = "Write"
+path = "/Users/user/Walks/notes.md"
+cwd = "/Users/user/Walks"
+[[call]]
+bash = "echo x > /tmp/scratch.txt"
+cwd = "/Users/user/Walks"
+[[call]]
+tool = "Write"
+path = "/Users/user/.claude/projects/-Users-user-Walks/memory/walk.md"
+cwd = "/Users/user/Walks"
+[[call]]
+bash = "echo x > walk-2026-12-16-1400/../escape.txt"
+cwd = "/Users/user/Walks"
+# A target known only at run time can't be checked: asks.
+[[call]]
+bash = "echo x > \"$OUT\""
+cwd = "/Users/user/Walks"
+# Reading anywhere, and output to the terminal, pass as before.
+[[call]]
+tool = "Read"
+path = "/Users/user/Walks/walk-2026-12-15-1400/walk.md"
+cwd = "/Users/user/Walks"
+[[call]]
+bash = "curl -s https://dd.weather.gc.ca/today/citypage_weather/ON/ 2>&1 | head"
+cwd = "/Users/user/Walks"
+# Tasklings' own files are still denied.
+[[call]]
+tool = "Write"
+path = "/Users/user/.tasklings/runs/x/policy.json"
+cwd = "/Users/user/Walks"
+# A file named at run time in the run's own folder passes; elsewhere, or a
+# name that could climb out, asks. Output to a descriptor isn't a file.
+[[call]]
+bash = "curl -s https://example.com/feed > walk-2026-12-16-1400/forecast-$(date +%F).json"
+cwd = "/Users/user/Walks"
+[[call]]
+bash = "echo x > \"/Users/user/Walks/walk-2026-12-16-1400/note-$N.md\""
+cwd = "/Users/user/Walks"
+[[call]]
+bash = "echo x > /Users/user/Walks/notes-$(date +%F).md"
+cwd = "/Users/user/Walks"
+[[call]]
+bash = "echo x > walk-2026-12-16-1400/$SUB/../../escape.md"
+cwd = "/Users/user/Walks"
+[[call]]
+bash = "echo x > $RUN/walk.md"
+cwd = "/Users/user/Walks"
+[[call]]
+bash = "echo progress > /dev/fd/2"
+cwd = "/Users/user/Walks"
+[[call]]
+bash = "git push origin HEAD"
+cwd = "/Users/user/Walks"
+# Commands that write the files they name are checked like a redirect.
+[[call]]
+bash = "curl -sSL -o /Users/user/Walks/walk-2026-12-16-1400/feed.xml https://example.com/feed"
+cwd = "/Users/user/Walks"
+[[call]]
+bash = "curl -sSLo /Users/user/feed.xml https://example.com/feed"
+cwd = "/Users/user/Walks"
+[[call]]
+bash = "curl -s -O https://example.com/feed.xml"
+cwd = "/Users/user/Walks"
+[[call]]
+bash = "curl -s -O --output-dir walk-2026-12-16-1400 https://example.com/feed.xml"
+cwd = "/Users/user/Walks"
+[[call]]
+bash = "curl -s https://example.com/feed | tee /Users/user/Walks/walk-2026-12-16-1400/feed.xml"
+cwd = "/Users/user/Walks"
+[[call]]
+bash = "cp walk-2026-12-15-1400/walk.md walk-2026-12-16-1400/yesterday.md"
+cwd = "/Users/user/Walks"
+[[call]]
+bash = "cp walk-2026-12-16-1400/walk.md /Users/user/Desktop/"
+cwd = "/Users/user/Walks"
+[[call]]
+bash = "mv /Users/user/Walks/notes.md walk-2026-12-16-1400/"
+cwd = "/Users/user/Walks"
+[[call]]
+bash = "rm -rf walk-2026-12-15-1400"
+cwd = "/Users/user/Walks"
+[[call]]
+bash = "mkdir -p walk-2026-12-16-1400/scripts walk-2026-12-16-1400/dl"
+cwd = "/Users/user/Walks"
+[[call]]
+bash = "sed -i '' 's/a/b/' notes.md"
+cwd = "/Users/user/Walks"
+[[call]]
+bash = "sed -n 1,5p notes.md"
+cwd = "/Users/user/Walks"
+[[call]]
+bash = "wget -q -O - https://example.com/feed"
+cwd = "/Users/user/Walks"
+[[call]]
+bash = "wget -q https://example.com/feed.xml"
+cwd = "/Users/user/Walks"
+[[call]]
+bash = "tar -xzf walk-2026-12-16-1400/data.tgz -C walk-2026-12-16-1400/data"
+cwd = "/Users/user/Walks"
+[[call]]
+bash = "unzip -q walk-2026-12-16-1400/data.zip"
+cwd = "/Users/user/Walks"
+# Changing files already in the folder by any route the guard can read asks,
+# even when no file is named (the review of the folder-run prompt).
+[[call]]
+bash = "find . -name '*.log' -mtime +30 -delete"
+cwd = "/Users/user/Walks"
+[[call]]
+bash = "find logs -name '*.log' -exec rm {} +"
+cwd = "/Users/user/Walks"
+[[call]]
+bash = "find walk-2026-12-16-1400 -name '*.tmp' -delete"
+cwd = "/Users/user/Walks"
+[[call]]
+bash = "find . -name '*.md' -print"
+cwd = "/Users/user/Walks"
+[[call]]
+bash = "ls *.log | xargs rm"
+cwd = "/Users/user/Walks"
+[[call]]
+bash = "find . -name '*.log' -print0 | xargs -0 rm -f"
+cwd = "/Users/user/Walks"
+[[call]]
+bash = "git clean -fdx"
+cwd = "/Users/user/Walks"
+[[call]]
+bash = "git -C /Users/user/Walks rm old.md"
+cwd = "/Users/user/Walks"
+[[call]]
+bash = "git status"
+cwd = "/Users/user/Walks"
+[[call]]
+bash = "truncate -s 0 app.log"
+cwd = "/Users/user/Walks"
+[[call]]
+bash = "gzip old.log"
+cwd = "/Users/user/Walks"
+[[call]]
+bash = "gzip -c walk-2026-12-16-1400/walk.md > walk-2026-12-16-1400/walk.md.gz"
+cwd = "/Users/user/Walks"
+[[call]]
+bash = "chmod 600 notes.md"
+cwd = "/Users/user/Walks"
+[[call]]
+bash = "sort -o names.txt names.txt"
+cwd = "/Users/user/Walks"
+[[call]]
+bash = "sort names.txt > walk-2026-12-16-1400/sorted.txt"
+cwd = "/Users/user/Walks"
+# Reading through find and the compressors passes; their other writes ask.
+[[call]]
+bash = "find . -name '*.md' -exec grep -l walk {} +"
+cwd = "/Users/user/Walks"
+[[call]]
+bash = "find . -name '*.md' -fprint list.txt"
+cwd = "/Users/user/Walks"
+[[call]]
+bash = "gunzip -c data.gz > walk-2026-12-16-1400/data.txt"
+cwd = "/Users/user/Walks"
+[[call]]
+bash = "xz -l data.xz"
+cwd = "/Users/user/Walks"
+[[call]]
+bash = "git checkout -- ."
+cwd = "/Users/user/Walks"
+[[call]]
+bash = "git stash"
+cwd = "/Users/user/Walks"
+[[call]]
+bash = "rsync -a --remove-source-files inbox/ walk-2026-12-16-1400/inbox/"
+cwd = "/Users/user/Walks"
+# zip writes its archive; -m also deletes what it adds. unzip -t only reads.
+[[call]]
+bash = "zip walk-2026-12-16-1400/old.zip a.png b.png && unzip -t walk-2026-12-16-1400/old.zip"
+cwd = "/Users/user/Walks"
+[[call]]
+bash = "zip -m walk-2026-12-16-1400/old.zip a.png"
+cwd = "/Users/user/Walks"
+[[call]]
+bash = "zip old.zip a.png"
+cwd = "/Users/user/Walks"
+[[call]]
+bash = "unzip -l walk-2026-12-16-1400/old.zip"
+cwd = "/Users/user/Walks"

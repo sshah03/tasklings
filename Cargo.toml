@@ -1,0 +1,56 @@
+[workspace]
+resolver = "3"
+members = ["crates/*"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+publish = false
+license = "Apache-2.0"
+rust-version = "1.93"
+
+[workspace.dependencies]
+tasklings-core = { path = "crates/tasklings-core" }
+anyhow = "1"
+lexopt = "0.3"
+serde = { version = "1", features = ["derive"] }
+toml = "0.9"
+serde_json = "1"
+# The daemon's event loop and sockets (M1). Single-threaded runtime; only
+# `serve` starts it, never `hook` or the CLI client.
+tokio = { version = "1", features = ["rt", "net", "io-util", "sync", "macros", "time", "signal"] }
+# HTTP, static files and WebSockets for the web client (checkpoint C).
+axum = { version = "0.8", default-features = false, features = ["http1", "tokio", "ws", "query"] }
+# PTYs for `tmux attach` per viewer; the workspace forbids unsafe code, and
+# this is WezTerm's battle-tested implementation (checkpoint C).
+portable-pty = "0.9"
+# Local civil time for schedules (M2.3): today's date and minute in the
+# user's time zone, across daylight-saving changes. Replaces reading the
+# system time-zone database by hand (std has no local time, and the
+# workspace forbids the unsafe a libc call would need). Already in the lock
+# file through Tauri.
+jiff = "0.2"
+# Test-only WebSocket client, to drive /rpc and /pty like a browser.
+tokio-tungstenite = "0.29"
+# The desktop shell (slice 10): a native window, menus and a bundle for the
+# web client, which would otherwise mean writing a WebKit host by hand.
+# Settled in decision 7; only `tasklings-desktop` uses it.
+tauri = { version = "2", features = [] }
+tauri-build = { version = "2", features = [] }
+# Native notifications from the desktop shell (a run waiting for approval
+# while the window is in the background). Replaces talking to macOS's
+# UserNotifications framework by hand (its delegate, its authorization
+# request), which the workspace's no-unsafe rule would also forbid.
+tauri-plugin-notification = "2"
+# Test-only: `next`/`send` on that client; already in the tree through axum.
+futures-util = { version = "0.3", default-features = false, features = ["sink"] }
+
+# Never set `panic = "abort"` in a profile: `hook trace` relies on catching
+# panics so it can exit 0 and never break a session.
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+[workspace.lints.clippy]
+dbg_macro = "warn"
+todo = "warn"

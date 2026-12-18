@@ -1,0 +1,32 @@
+{
+  "context_window": {
+    "context_window_size": 1000000
+  },
+  "cwd": "/work",
+  "duration_ms": 120005,
+  "effort": {
+    "level": "high"
+  },
+  "hook_event_name": "PostToolUse",
+  "mcp_server": {
+    "name": "tasklings",
+    "source": "dynamic"
+  },
+  "model": "claude-opus-5-5",
+  "permission_mode": "auto",
+  "prompt_id": "f85d24eb-74b1-454c-8787-38bbb7112aad",
+  "scratchpad_dir": "/tmp/scratchpad",
+  "session_id": "00000000-0000-4000-8000-000000000001",
+  "tool_input": {
+    "summary": "Added one line to NOTES.md and committed it."
+  },
+  "tool_name": "mcp__tasklings__checkpoint",
+  "tool_response": [
+    {
+      "text": "MCP tool \"tasklings/checkpoint\" is still running after 120s. It was moved to the background as task kstas3m2g and keeps running; you'll receive a notification with the result when it completes. You can keep working in the meantime. To stop it, use TaskStop with task_id \"kstas3m2g\". Note: it does not survive exiting this session.",
+      "type": "text"
+    }
+  ],
+  "tool_use_id": "toolu_017wYu2SmvyAUTp88oiTmYMi",
+  "transcript_path": "/home/.claude/projects/-work/00000000-0000-4000-8000-000000000001.jsonl"
+}

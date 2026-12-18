@@ -1,0 +1,20 @@
+{
+  "id": 31,
+  "jsonrpc": "2.0",
+  "method": "automation.set",
+  "params": {
+    "automation": {
+      "digest": "3a7f0c92d4be6e15",
+      "folder": "/Users/me/Papers",
+      "note": "Only transit papers this time.",
+      "version": 1,
+      "when": {
+        "once": {
+          "at": "07:00",
+          "date": "2026-12-17"
+        }
+      }
+    },
+    "name": "coffee-papers"
+  }
+}

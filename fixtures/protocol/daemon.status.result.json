@@ -1,0 +1,48 @@
+{
+  "id": 2,
+  "jsonrpc": "2.0",
+  "result": {
+    "build": "0.1.0+1a2b",
+    "claude_settings": {
+      "path": "/Users/me/.claude/settings.json",
+      "problem": "turns on disableAllHooks, which would switch off the checks on every run; runs won't start until it's removed"
+    },
+    "clients": 1,
+    "exe": "/Applications/Tasklings.app/Contents/MacOS/tasklings",
+    "pid": 4242,
+    "protocol": 1,
+    "started_ms": 1795000000000,
+    "tools": [
+      {
+        "name": "claude",
+        "required": true,
+        "version": "2.1.328 (Claude Code)",
+        "why": null
+      },
+      {
+        "name": "codex",
+        "required": false,
+        "version": null,
+        "why": "Codex support arrives in M2"
+      },
+      {
+        "name": "tmux",
+        "required": true,
+        "version": "tmux 3.5a",
+        "why": null
+      },
+      {
+        "name": "git",
+        "required": true,
+        "version": "git version 2.50.1",
+        "why": null
+      },
+      {
+        "name": "gh",
+        "required": false,
+        "version": "gh version 2.80.0 (2026-10-01)",
+        "why": "needed for tasklings that work with GitHub"
+      }
+    ]
+  }
+}

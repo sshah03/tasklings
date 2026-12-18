@@ -1,0 +1,1 @@
+{"home": "/Users/user/.tasklings", "user_home": "/Users/user", "root": "/work/repo", "never_commands": [], "never_paths": ["./db/migrations/**", "config/", "./secrets.env", "src/./generated/*.rs"], "ask_before": []}

@@ -1,0 +1,10 @@
+{
+  "id": 19,
+  "jsonrpc": "2.0",
+  "method": "settings.set",
+  "params": {
+    "settings": {
+      "theme": "dark"
+    }
+  }
+}

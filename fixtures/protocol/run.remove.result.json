@@ -1,0 +1,11 @@
+{
+  "id": 37,
+  "jsonrpc": "2.0",
+  "result": {
+    "kept_branch": "tl/greenlight/a5f6fcaf",
+    "remote_branches": [
+      "fix/flaky-test"
+    ],
+    "removed": true
+  }
+}

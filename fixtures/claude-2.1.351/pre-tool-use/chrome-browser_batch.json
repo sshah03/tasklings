@@ -1,0 +1,66 @@
+{
+  "context_window": {
+    "context_window_size": 1000000
+  },
+  "cwd": "/tmp/project",
+  "effort": {
+    "level": "high"
+  },
+  "hook_event_name": "PreToolUse",
+  "mcp_server": {
+    "name": "claude-in-chrome",
+    "source": "dynamic"
+  },
+  "model": "claude-opus-5-5",
+  "permission_mode": "auto",
+  "prompt_id": "5b0d2c11-6e7f-4a80-9b1c-2d3e4f5a6b7d",
+  "scratchpad_dir": "/tmp/scratchpad",
+  "session_id": "7c1e9a52-0b3d-4f6e-8a21-5d4c3b2a1f01",
+  "tool_input": {
+    "actions": [
+      {
+        "input": {
+          "action": "wait",
+          "duration": 10,
+          "tabId": 123456789
+        },
+        "name": "computer"
+      },
+      {
+        "input": {
+          "action": "wait",
+          "duration": 10,
+          "tabId": 123456789
+        },
+        "name": "computer"
+      },
+      {
+        "input": {
+          "action": "wait",
+          "duration": 10,
+          "tabId": 123456789
+        },
+        "name": "computer"
+      },
+      {
+        "input": {
+          "action": "wait",
+          "duration": 10,
+          "tabId": 123456789
+        },
+        "name": "computer"
+      },
+      {
+        "input": {
+          "action": "javascript_exec",
+          "tabId": 123456789,
+          "text": "document.title"
+        },
+        "name": "javascript_tool"
+      }
+    ]
+  },
+  "tool_name": "mcp__claude-in-chrome__browser_batch",
+  "tool_use_id": "toolu_01ChromeFixturebrowserba",
+  "transcript_path": "/Users/user/.claude/projects/-tmp-project/7c1e9a52-0b3d-4f6e-8a21-5d4c3b2a1f01.jsonl"
+}

@@ -1,0 +1,31 @@
+{
+  "cwd": "/work",
+  "duration_ms": 21,
+  "effort": {
+    "level": "medium"
+  },
+  "hook_event_name": "PostToolUse",
+  "model": "claude-haiku-5-5",
+  "permission_mode": "auto",
+  "prompt_id": "906b9344-f11f-40c9-bb80-7cdcb7d5d0ec",
+  "session_id": "00000000-0000-4000-8000-000000000001",
+  "tool_input": {
+    "description": "Reply with hello",
+    "prompt": "Reply with the single word: hello",
+    "subagent_type": "general-purpose"
+  },
+  "tool_name": "Agent",
+  "tool_response": {
+    "agentId": "a1e0dbf45b172d177",
+    "canContinueAgent": true,
+    "canReadOutputFile": true,
+    "description": "Reply with hello",
+    "isAsync": true,
+    "outputFile": "/tmp/claude/tasks/a1e0dbf45b172d177.output",
+    "prompt": "Reply with the single word: hello",
+    "resolvedModel": "claude-haiku-5-5",
+    "status": "async_launched"
+  },
+  "tool_use_id": "toolu_01Nwvg312zxkCAJ34ULMbZ1D",
+  "transcript_path": "/Users/me/.claude/projects/-work/00000000-0000-4000-8000-000000000001.jsonl"
+}

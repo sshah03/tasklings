@@ -1,0 +1,10 @@
+{
+  "id": 18,
+  "jsonrpc": "2.0",
+  "result": {
+    "settings": {
+      "mascots": true,
+      "theme": "system"
+    }
+  }
+}

@@ -1,0 +1,12 @@
+# Smallest useful spec, exported for both engines. The description has quotes
+# and a colon to check frontmatter escaping.
+format = 1
+name = "release-notes"
+version = 3
+engine = "either"
+description = "Drafts release notes: groups merged PRs by label and says \"what changed\"."
+done_when = "A draft of the notes is shown to the user."
+steps = ["List PRs merged since the last tag", "Group them by label", "Draft the notes"]
+
+[trigger]
+kind = "manual"

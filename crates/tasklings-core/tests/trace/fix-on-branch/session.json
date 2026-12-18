@@ -1,0 +1,111 @@
+{
+  "cwd": "/tmp/demo",
+  "id": "46a00a0e-8786-4cd6-bebc-1a6aa8b07ba5",
+  "imported": null,
+  "looks_repeatable": true,
+  "started_ms": 1795033172627,
+  "term": null,
+  "turns": [
+    {
+      "actions": [
+        {
+          "error": null,
+          "outcome": "no_result",
+          "tool": "Bash",
+          "what": "ls -la && git log --oneline && python -m pytest 2>&1 | tail -40"
+        },
+        {
+          "error": null,
+          "outcome": "ok",
+          "tool": "Bash",
+          "what": "ls -la"
+        },
+        {
+          "error": null,
+          "outcome": "no_result",
+          "tool": "Bash",
+          "what": "python -m pytest 2>&1 | tail -40"
+        },
+        {
+          "error": null,
+          "outcome": "ok",
+          "tool": "Read",
+          "what": "pricing.py"
+        },
+        {
+          "error": null,
+          "outcome": "ok",
+          "tool": "Read",
+          "what": "test_pricing.py"
+        },
+        {
+          "error": null,
+          "outcome": "ok",
+          "tool": "Read",
+          "what": "CHANGELOG.md"
+        },
+        {
+          "error": null,
+          "outcome": "ok",
+          "tool": "Edit",
+          "what": "pricing.py"
+        },
+        {
+          "error": null,
+          "outcome": "ok",
+          "tool": "Edit",
+          "what": "CHANGELOG.md"
+        },
+        {
+          "error": null,
+          "outcome": "ok",
+          "tool": "Bash",
+          "what": "python3 -m unittest test_pricing -v"
+        },
+        {
+          "error": null,
+          "outcome": "ok",
+          "tool": "Bash",
+          "what": "git add pricing.py CHANGELOG.md && git commit -q -m \"Fix total() ignoring item quantity\" && git log …"
+        }
+      ],
+      "finished": true,
+      "number": 1,
+      "prompt": "The tests are failing. Fix it and commit.",
+      "reply": "I fixed the bug and committed it as `2288297`. Both tests pass now.\n\n**The bug:** `total()` in `pricing.py` added up each item's `price` and never multiplied by `qty`, even though its docstring says it should. `test_quantity` caught it: 4 items at 2.50 with 10% tax should come to 11.0, but the function was charging for just one item. I changed the sum to `price * qty`.\n\nI also added a line to the \"Unreleased\" section of `CHANGELOG.md`. Following your global CLAUDE.md, the commit message has no `Co-Authored-By` line. I left the untracked `__pycache__/` folder out of the commit."
+    },
+    {
+      "actions": [
+        {
+          "error": null,
+          "outcome": "ok",
+          "tool": "Bash",
+          "what": "git remote -v; git reset --soft HEAD~1 && git switch -c fix/total-quantity && git status --short"
+        },
+        {
+          "error": null,
+          "outcome": "ok",
+          "tool": "Bash",
+          "what": "git commit -q -m \"Fix total() ignoring item quantity\" && git log --oneline --all --graph && git diff…"
+        },
+        {
+          "error": null,
+          "outcome": "ok",
+          "tool": "Write",
+          "what": "/Users/me/.claude/projects/-tmp-demo/memory/fix-branch-workflow.md"
+        },
+        {
+          "error": null,
+          "outcome": "ok",
+          "tool": "Write",
+          "what": "/Users/me/.claude/projects/-tmp-demo/memory/MEMORY.md"
+        }
+      ],
+      "finished": true,
+      "number": 2,
+      "prompt": "No — don't commit straight to main. Undo that commit (keep the fix), make a branch called fix/<short-topic> first, and add a line under Unreleased in CHANGELOG.md describing the fix. Then commit on the branch. Always do it this way.",
+      "reply": "I undid the commit on main and redid it on a new branch, `fix/total-quantity`, as `97b7842`. `main` is back to `3cb8ae3`, and the repo has no remote, so nothing had been pushed.\n\n- **The fix:** unchanged. `total()` now multiplies `price * qty`.\n- **CHANGELOG:** the line under Unreleased says \"Fix `total()` ignoring item quantity.\" I'd added it in the first commit, so it came over with the fix.\n- **Commit:** only `pricing.py` and `CHANGELOG.md`, with no `Co-Authored-By` line. `__pycache__/` is still left out.\n\nI saved this as a standing rule in memory: for fixes, never commit to main. Create a `fix/<short-topic>` branch first, add a line under Unreleased in CHANGELOG.md, then commit on the branch."
+    }
+  ],
+  "waiting": null
+}

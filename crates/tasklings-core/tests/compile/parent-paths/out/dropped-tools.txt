@@ -1,0 +1,9 @@
+Bash(gh run list:*)
+Bash(gh run view:*)
+Bash(git:*)
+Bash(git status:*)
+Bash(git diff:*)
+Bash(git bisect:*)
+Bash(git commit:*)
+Bash(pnpm test:*)
+Edit

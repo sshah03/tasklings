@@ -1,0 +1,25 @@
+# Patterns as people write them: a leading `./`, a folder with a trailing
+# `/`, a `.` segment inside. Each protects what it plainly names.
+[[call]]
+tool = "Write"
+path = "/work/repo/db/migrations/004.sql"
+[[call]]
+bash = "echo x > ./db/migrations/005.sql"
+[[call]]
+tool = "Edit"
+path = "/work/repo/config/app.yml"
+[[call]]
+tool = "Edit"
+path = "/work/repo/secrets.env"
+[[call]]
+tool = "Edit"
+path = "/work/repo/src/generated/api.rs"
+[[call]]
+tool = "Edit"
+path = "/work/repo/src/main.rs"
+[[call]]
+tool = "Edit"
+path = "/work/repo/configs/other.yml"
+[[call]]
+tool = "Edit"
+path = "/work/repo/deploy/secrets.env"

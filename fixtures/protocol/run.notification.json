@@ -1,0 +1,62 @@
+{
+  "jsonrpc": "2.0",
+  "method": "run",
+  "params": {
+    "base": "main",
+    "base_oid": "1f0c6a3d2b8e4f5a6b7c8d9e0f1a2b3c4d5e6f7a",
+    "branch": "tl/greenlight/a5f6fcaf",
+    "checkpoint": {
+      "approved_ms": 1795000700000,
+      "asked_ms": 1795000600000,
+      "branch": "tl/greenlight/a5f6fcaf",
+      "from": "1f0c6a3d2b8e4f5a6b7c8d9e0f1a2b3c4d5e6f7a",
+      "oid": "9c1e2f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d0e",
+      "pr": {
+        "detail": "gh pr failed: no default repository",
+        "ok": false
+      },
+      "publish_as": "fix/flaky-test",
+      "push": {
+        "detail": "pushed to git@github.com:me/project.git",
+        "ok": true
+      },
+      "refused": [
+        "Bash: npm publish — npm publish* needs you first; this run started on its own and nobody can answer, so it's refused"
+      ],
+      "state": "failed",
+      "summary": "Fixed the flaky test and added a regression test.",
+      "untracked": [
+        "__pycache__/calc.cpython-313.pyc"
+      ]
+    },
+    "done_when": "Package tests pass and a draft PR links the CI run.",
+    "id": "a5f6fcaf",
+    "last_published_ms": 1795000720000,
+    "launched": true,
+    "publish": "pr",
+    "published": {
+      "ms": 1795000720000,
+      "to": "fix/flaky-test",
+      "url": "https://github.com/me/project/pull/7"
+    },
+    "pushed": [
+      "9c1e2f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d0e"
+    ],
+    "remote": {
+      "name": "origin",
+      "push_url": "git@github.com:me/project.git"
+    },
+    "remote_branches": [
+      "fix/flaky-test"
+    ],
+    "repo": "/Users/me/project",
+    "session": "f71c8a52-164e-4f46-802d-562d0b4ebf40",
+    "started_by": "schedule",
+    "started_ms": 1795000000000,
+    "status": "running",
+    "taskling": "greenlight",
+    "traced": true,
+    "version": 3,
+    "worktree": "/Users/me/.tasklings-worktrees/project-a5f6fcaf"
+  }
+}

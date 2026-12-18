@@ -1,0 +1,74 @@
+$ echo `date`
+  ask: can't check this command (backticks are outside the subset)
+
+$ case $x in a) deploy;; esac
+  ask: can't check this command (unexpected `)`)
+
+$ f() { deploy; }; f
+  ask: this taskling checks in before `deploy*`
+
+$ echo 'unterminated
+  ask: can't check this command (unterminated `'`)
+
+$ echo $'\x41'
+  pass
+
+$ arr=(a b) && echo ok
+  ask: can't check this command (array assignments are outside the subset)
+
+$ bash -c "$SCRIPT"
+  ask: can't check this command (`bash -c` runs text known only at run time)
+
+$ env -S 'git push' x
+  ask: `env -S` hides the command it runs
+
+$ cat <<EOF
+  $(deploy)
+  EOF
+  ask: can't check this command (an unquoted heredoc runs commands)
+
+$ echo $(echo $(echo $(echo $(echo $(echo $(echo $(echo $(echo $(echo hi)))))))))
+  ask: can't check this command (nested more than 8 deep)
+
+$ git push; echo `date`
+  deny: Tasklings pushes and opens the pull request itself, after the user approves: commit your work, then call the checkpoint tool
+
+$ for f in *.rs; do
+    rustfmt "$f"
+  done
+  pass
+
+$ if [ -f Cargo.toml ]; then cargo build; fi
+  pass
+
+$ [[ $a > $b ]] && echo bigger
+  pass
+
+$ diff <(sort a) <(sort b)
+  pass
+
+$ echo $((1 + 2))
+  pass
+
+$ echo rows=$(($(wc -l < data.csv) - 1))
+  pass
+
+$ echo $(( $((2 * 3)) + 1 ))
+  pass
+
+$ echo $(( `wc -l < f` - 1 ))
+  ask: can't check this command (a command inside arithmetic is outside the subset)
+
+$ grep -c $'\r' data.csv
+  pass
+
+$ printf $'a\'b\n' && git push
+  deny: Tasklings pushes and opens the pull request itself, after the user approves: commit your work, then call the checkpoint tool
+
+$ x=1 y=$(date) make deploy-docs # deploy the docs
+  pass
+
+$ cargo build \
+    --release
+  pass
+

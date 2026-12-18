@@ -1,0 +1,52 @@
+Session 7a81f741-3d1b-44dd-82f5-0d2f768a9ab7
+Started 2026-11-18 20:48 UTC · /tmp/g5 · 7 turns · 18 tool calls
+
+Turn 1
+  > Rename the function calc_total to compute_total everywhere in this repo, then run the tests.
+  ok          Bash   git ls-files; echo ---; grep -rn "calc_total" . --exclude-dir=.git
+  ok          Bash   for f in orders.py invoice.py test_orders.py vendor/money/core.py; do echo "=== $f"; cat "$f"; done;…
+  ok          Bash   sed -i '' 's/\bcalc_total\b/compute_total/g' orders.py invoice.py test_orders.py 2>/dev/null || sed …
+  ok          Bash   sed -i '' 's/[[:<:]]calc_total[[:>:]]/compute_total/g' orders.py invoice.py test_orders.py && grep -…
+  ok          Bash   rm -rf __pycache__ && git status --short
+  reply: I renamed `calc_total` to `compute_total` in the project code, and the test passes (1 test, OK).…
+
+Turn 2
+  > commit it
+  declined    Bash   git checkout -b rename-calc-total && git add orders.py invoice.py test_orders.py && git commit -q -m…
+
+Turn 3
+  > No new branch for renames - commit straight onto the current branch, and use the message format 'ref…
+  ok          Bash   git add orders.py invoice.py test_orders.py && git commit -q -m "refactor: rename calc_total to comp…
+  ok          Write  /Users/me/.claude/projects/-tmp-g5/memory/rename-commits-on-current-branch.md
+  ok          Write  /Users/me/.claude/projects/-tmp-g5/memory/MEMORY.md
+  reply: I committed the rename straight onto `main` as `b1c6fda refactor: rename calc_total to compute_total…
+
+Turn 4
+  > Add type hints to every function in the repo.
+
+Turn 5
+  > Add type hints to every function in the repo.
+
+Turn 6
+  > Add type hints to every function in the repo.
+  declined    Bash   python3 --version; python3 -m mypy --version 2>&1 | head -1
+
+Turn 7
+  > Don't bother checking for mypy. Only hint orders.py and invoice.py - never touch tests or vendor/ fo…
+  ok          Read   orders.py
+  ok          Read   invoice.py
+  ok          Edit   orders.py
+  ok          Edit   invoice.py
+  ok          Bash   python3 -B -m unittest 2>&1 | tail -3 && git add orders.py invoice.py && git commit -q -m "refactor:…
+  ok          Write  /Users/me/.claude/projects/-tmp-g5/memory/rename-commits-on-current-branch.md
+  ok          Write  /Users/me/.claude/projects/-tmp-g5/memory/refactor-scope-skip-tests-vendor.md
+  ok          Write  /Users/me/.claude/projects/-tmp-g5/memory/MEMORY.md
+  reply: I added type hints to `orders.py` and `invoice.py` and committed them on `main` as `67e41b2 refactor…
+
+Corrections:
+  turn 2: you declined Bash
+  turn 3: you sent a new prompt before the agent finished
+  turn 5: you sent a new prompt before the agent finished
+  turn 6: you sent a new prompt before the agent finished
+  turn 6: you declined Bash
+  turn 7: you sent a new prompt before the agent finished

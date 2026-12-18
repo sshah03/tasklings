@@ -1,0 +1,36 @@
+# Every tool rule here could pre-approve a gated command, except the last
+# three. From the checkpoint A review. Path rules are in `tool-grammar`.
+format = 1
+name = "gated-tools"
+version = 1
+engine = "claude"
+description = "Exercises which tool rules the compiler must refuse to pre-approve."
+done_when = "Never runs."
+steps = ["Nothing"]
+
+[trigger]
+kind = "manual"
+
+[never]
+commands = ["rm -rf*", "pnpm add *"]
+
+[[checkpoints]]
+before = ["git push*", "git push --force*"]
+show = "diff"
+
+[tools]
+allow = [
+  "Bash(git pu*)",
+  "Bash(g*)",
+  "Bash(git p*sh:*)",
+  "Bash(rm -rfv:*)",
+  "Bash(git  push:*)",
+  "Bash(git -C:*)",
+  "Bash(bash:*)",
+  "Bash(env git push:*)",
+  "Bash(pnpm:*)",
+  "Bash",
+  "Bash(git status:*)",
+  "Bash(pnpm test:*)",
+  "Read",
+]

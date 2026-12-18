@@ -1,0 +1,13 @@
+{
+  "id": 11,
+  "jsonrpc": "2.0",
+  "result": {
+    "dropped_tools": [],
+    "files": [
+      "/Users/me/.claude/skills/fix-tests/.tasklings",
+      "/Users/me/.claude/skills/fix-tests/SKILL.md"
+    ],
+    "name": "fix-tests",
+    "spec": "/Users/me/.tasklings/tasklings/fix-tests/taskling.toml"
+  }
+}

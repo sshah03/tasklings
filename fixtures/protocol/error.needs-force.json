@@ -1,0 +1,8 @@
+{
+  "error": {
+    "code": -32004,
+    "message": "its worktree has uncommitted changes; remove it anyway to discard them:\n?? scratch.txt"
+  },
+  "id": 1,
+  "jsonrpc": "2.0"
+}

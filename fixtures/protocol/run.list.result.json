@@ -1,0 +1,37 @@
+{
+  "id": 31,
+  "jsonrpc": "2.0",
+  "result": {
+    "runs": [
+      {
+        "base": "main",
+        "base_oid": "1f0c6a3d2b8e4f5a6b7c8d9e0f1a2b3c4d5e6f7a",
+        "branch": "tl/greenlight/a5f6fcaf",
+        "done_when": "Package tests pass and a draft PR links the CI run.",
+        "id": "a5f6fcaf",
+        "launched": true,
+        "look": {
+          "body": "#3E8E86",
+          "eyes": "round",
+          "pattern": "dots",
+          "shell": "#E2B13C",
+          "species": "moth"
+        },
+        "publish": "pr",
+        "remote": {
+          "name": "origin",
+          "push_url": "git@github.com:me/project.git"
+        },
+        "repo": "/Users/me/project",
+        "session": "f71c8a52-164e-4f46-802d-562d0b4ebf40",
+        "started_by": "manual",
+        "started_ms": 1795000000000,
+        "status": "running",
+        "taskling": "greenlight",
+        "traced": true,
+        "version": 3,
+        "worktree": "/Users/me/.tasklings-worktrees/project-a5f6fcaf"
+      }
+    ]
+  }
+}

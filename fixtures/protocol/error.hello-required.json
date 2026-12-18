@@ -1,0 +1,8 @@
+{
+  "error": {
+    "code": -32000,
+    "message": "send `hello` first"
+  },
+  "id": 1,
+  "jsonrpc": "2.0"
+}

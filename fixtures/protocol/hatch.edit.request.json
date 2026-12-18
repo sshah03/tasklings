@@ -1,0 +1,57 @@
+{
+  "id": 9,
+  "jsonrpc": "2.0",
+  "method": "hatch.edit",
+  "params": {
+    "draft": {
+      "assumed": [
+        "Tests run with unittest."
+      ],
+      "checkpoints": [
+        {
+          "before": [
+            "git push*"
+          ],
+          "show": "diff"
+        }
+      ],
+      "description": "Fix failing tests and land the fix on a branch.",
+      "done_when": "Tests pass on a fix/ branch.",
+      "inputs": [
+        {
+          "default": "total-quantity",
+          "name": "topic"
+        }
+      ],
+      "left_out": [
+        {
+          "turns": [
+            1
+          ],
+          "why": "exploration"
+        }
+      ],
+      "name": "fix-tests",
+      "never": {
+        "commands": [],
+        "paths": []
+      },
+      "publish": null,
+      "rules": [
+        {
+          "text": "Never commit to main.",
+          "turn": 2
+        }
+      ],
+      "steps": [
+        {
+          "text": "Run the tests",
+          "turns": [
+            1
+          ]
+        }
+      ]
+    },
+    "id": "9b1c0d2e-3f4a-4b5c-8d6e-7f8091a2b3c4"
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "id": 29,
+  "jsonrpc": "2.0",
+  "method": "automation.set",
+  "params": {
+    "automation": {
+      "digest": "9e41c07b2a5d6f13",
+      "folder": "/Users/me/Walks",
+      "version": 1,
+      "when": {
+        "schedule": {
+          "at": "11:30",
+          "days": [
+            "mon",
+            "tue",
+            "wed",
+            "thu",
+            "fri",
+            "sat",
+            "sun"
+          ]
+        }
+      }
+    },
+    "name": "afternoon-walk"
+  }
+}

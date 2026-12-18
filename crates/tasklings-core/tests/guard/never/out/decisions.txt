@@ -1,0 +1,54 @@
+$ rm -rf build
+  deny: this taskling never runs `rm -rf*`
+
+$ rm -fr build
+  deny: this taskling never runs `rm -rf*`
+
+$ rm -r -f build
+  deny: this taskling never runs `rm -rf*`
+
+$ rm -rfv build
+  deny: this taskling never runs `rm -rf*`
+
+$ rm -r build
+  pass
+
+$ rm $FLAGS build
+  ask: this may be `rm -rf*`
+
+$ find . -name '*.tmp' -exec rm -rf {} +
+  deny: this taskling never runs `rm -rf*`
+
+$ pnpm add lodash
+  deny: this taskling never runs `pnpm add *`
+
+$ pnpm -w add lodash
+  deny: this taskling never runs `pnpm add *`
+
+$ pnpm -C web add lodash
+  deny: this taskling never runs `pnpm add *`
+
+$ pnpm install
+  pass
+
+$ pnpm -r test
+  pass
+
+$ git reset --hard HEAD~1
+  deny: this taskling never runs `git reset --hard*`
+
+$ git reset --soft HEAD~1
+  pass
+
+$ xargs rm -rf < list.txt
+  deny: this taskling never runs `rm -rf*`
+
+$ find . -type d -execdir bash -c 'rm -rf node_modules' \;
+  deny: this taskling never runs `rm -rf*`
+
+$ pnpm --filter web add lodash
+  deny: this taskling never runs `pnpm add *`
+
+$ pnpm --dir web add lodash
+  deny: this taskling never runs `pnpm add *`
+

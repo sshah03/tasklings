@@ -1,0 +1,8 @@
+{
+  "id": 36,
+  "jsonrpc": "2.0",
+  "method": "run.diff",
+  "params": {
+    "id": "a5f6fcaf"
+  }
+}

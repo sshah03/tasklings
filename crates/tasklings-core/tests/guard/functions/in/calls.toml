@@ -1,0 +1,37 @@
+# Functions agents define to save typing (dogfood 2: `check() { … }` made
+# the whole command unreadable, so every such run stopped to ask). Their
+# bodies are checked like any commands, called or not.
+[[call]]
+bash = "check() { python3 -m unittest \"$1\"; }\ncheck tests.test_mathx\ncheck tests.test_other"
+[[call]]
+bash = "ship() { git push origin HEAD; }\nship"
+[[call]]
+bash = "f() { git push --force origin main; }"
+[[call]]
+bash = "function publish { git push -u origin fix/x; }; publish"
+# A function named like a command: its body is still what's checked.
+[[call]]
+bash = "git() { command git push --force \"$@\"; }; git status"
+# A function that runs its arguments: what runs is only known when called.
+[[call]]
+bash = "run() { \"$@\"; }; run git push origin HEAD"
+[[call]]
+bash = "f() { $CMD; }; f"
+# From the reviews of the first version (each passed silently then).
+# zsh runs a group touching its words: outside the subset.
+[[call]]
+bash = "f() {git push origin HEAD}; f"
+[[call]]
+bash = "f(){kubectl delete namespace prod;}; f"
+# "$@" can be any number of words: a pattern needing more is still maybe.
+[[call]]
+bash = "k() { kubectl \"$@\"; }; k delete namespace prod"
+# zsh: two names; the body would hide behind the second.
+[[call]]
+bash = "function f g { kubectl delete namespace prod; }; g"
+# A body's write lands where it's called: with a `cd`, that isn't known.
+[[call]]
+bash = "w() { echo x > prod.yml; }; cd config; w"
+# A definition with no body.
+[[call]]
+bash = "f(); echo done"

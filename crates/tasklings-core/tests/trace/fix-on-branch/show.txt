@@ -1,0 +1,26 @@
+Session 46a00a0e-8786-4cd6-bebc-1a6aa8b07ba5
+Started 2026-11-18 20:19 UTC · /tmp/demo · 2 turns · 14 tool calls
+
+Turn 1
+  > The tests are failing. Fix it and commit.
+  no result   Bash   ls -la && git log --oneline && python -m pytest 2>&1 | tail -40
+  ok          Bash   ls -la
+  no result   Bash   python -m pytest 2>&1 | tail -40
+  ok          Read   pricing.py
+  ok          Read   test_pricing.py
+  ok          Read   CHANGELOG.md
+  ok          Edit   pricing.py
+  ok          Edit   CHANGELOG.md
+  ok          Bash   python3 -m unittest test_pricing -v
+  ok          Bash   git add pricing.py CHANGELOG.md && git commit -q -m "Fix total() ignoring item quantity" && git log …
+  reply: I fixed the bug and committed it as `2288297`. Both tests pass now.…
+
+Turn 2
+  > No — don't commit straight to main. Undo that commit (keep the fix), make a branch called fix/<short…
+  ok          Bash   git remote -v; git reset --soft HEAD~1 && git switch -c fix/total-quantity && git status --short
+  ok          Bash   git commit -q -m "Fix total() ignoring item quantity" && git log --oneline --all --graph && git diff…
+  ok          Write  /Users/me/.claude/projects/-tmp-demo/memory/fix-branch-workflow.md
+  ok          Write  /Users/me/.claude/projects/-tmp-demo/memory/MEMORY.md
+  reply: I undid the commit on main and redid it on a new branch, `fix/total-quantity`, as `97b7842`. `main` …
+
+Corrections: none

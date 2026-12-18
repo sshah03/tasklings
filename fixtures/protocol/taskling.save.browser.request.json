@@ -1,0 +1,68 @@
+{
+  "id": 15,
+  "jsonrpc": "2.0",
+  "method": "taskling.save",
+  "params": {
+    "name": "fix-tests",
+    "taskling": {
+      "assumed": [
+        "Tests run with unittest."
+      ],
+      "checkpoints": [
+        {
+          "before": [
+            "git push*"
+          ],
+          "show": "diff"
+        }
+      ],
+      "description": "Fix failing tests and land the fix on a branch.",
+      "done_when": "Tests pass on a fix/ branch.",
+      "engine": "claude",
+      "format": 1,
+      "inputs": [
+        {
+          "default": "total-quantity",
+          "name": "topic"
+        }
+      ],
+      "look": {
+        "body": "#3E8E86",
+        "eyes": "round",
+        "pattern": "dots",
+        "shell": "#E2B13C",
+        "species": "moth"
+      },
+      "name": "fix-tests",
+      "never": {
+        "commands": [],
+        "paths": []
+      },
+      "rules": [
+        {
+          "learned_from": {
+            "turn": 2
+          },
+          "text": "Never commit to main."
+        }
+      ],
+      "steps": [
+        "Run the tests"
+      ],
+      "tools": {
+        "allow": [],
+        "browser": {
+          "actions": "allow",
+          "sites": [
+            "x.com",
+            "news.ycombinator.com"
+          ]
+        }
+      },
+      "trigger": {
+        "kind": "manual"
+      },
+      "version": 2
+    }
+  }
+}

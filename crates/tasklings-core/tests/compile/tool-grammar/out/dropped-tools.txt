@@ -1,0 +1,8 @@
+Read, Bash(git push:*)
+bash(git push:*)
+Bash(git status && git push)
+Bash(sed:*)
+Bash(git status:*)
+Bash
+Edit
+Write(package.json)

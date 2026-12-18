@@ -1,0 +1,20 @@
+Session corr-session
+Started 2026-11-18 11:06 UTC · /tmp/project · 2 turns · 4 tool calls
+
+Turn 1
+  > fix the failing tests
+  ok          Bash   pnpm test
+  declined    Edit   src/totals.ts
+
+Turn 2
+  > no, don't edit that file.…
+  interrupted Bash   pnpm lint --fix
+  failed      Read   missing.txt (File does not exist.)
+  reply: Stopped before changing anything.
+
+Corrections:
+  turn 1: you declined Edit
+  turn 2: you sent a new prompt before the agent finished
+  turn 2: you interrupted Bash
+
+Skipped 2 lines that aren't trace events.

@@ -1,0 +1,163 @@
+{
+  "duration_api_ms": 12492,
+  "stop_reason": "tool_use",
+  "session_id": "74e50ec6-c419-45f0-888c-ceca4f26d6de",
+  "total_cost_usd": 0.102076,
+  "usage": {
+    "input_tokens": 2,
+    "cache_creation_input_tokens": 9886,
+    "cache_read_input_tokens": 0,
+    "output_tokens": 1149,
+    "output_tokens_details": {
+      "thinking_tokens": 358
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 9886,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 1149,
+        "cache_read_input_tokens": 0,
+        "cache_creation_input_tokens": 9886,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 9886
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "modelUsage": {
+    "claude-opus-5-5": {
+      "inputTokens": 2,
+      "outputTokens": 1149,
+      "cacheReadInputTokens": 0,
+      "cacheCreationInputTokens": 9886,
+      "webSearchRequests": 0,
+      "costUSD": 0.102076,
+      "contextWindow": 1000000,
+      "maxOutputTokens": 128000,
+      "thinkingTokens": 358,
+      "cacheCreationEphemeral5mInputTokens": 0,
+      "cacheCreationEphemeral1hInputTokens": 9886,
+      "canonicalModel": "claude-opus-5-5",
+      "provider": "firstParty",
+      "costBasis": "list"
+    }
+  },
+  "permission_denials": [],
+  "terminal_reason": "completed",
+  "fast_mode_state": "off",
+  "fast_mode_disabled_reason": "sdk_opt_in_required",
+  "subagent_stats": {
+    "spawned": 0,
+    "requested": {
+      "background": 0,
+      "foreground": 0,
+      "unset": 0
+    },
+    "started_in_background": 0,
+    "max_depth": 0,
+    "spawned_by_subagents": 0,
+    "completed": 0,
+    "failed": 0,
+    "killed": {
+      "parent": 0,
+      "user": 0,
+      "system": 0
+    },
+    "refused": {
+      "depth_limit": 0,
+      "concurrency_limit": 0,
+      "budget": 0
+    },
+    "by_type": {}
+  },
+  "safety_stops": 0,
+  "is_error": false,
+  "num_turns": 2,
+  "subtype": "success",
+  "api_error_status": null,
+  "result": "{\"questions\":[{\"topic\":\"gates\",\"text\":\"Once the tests pass, how far can it go without checking with you first?\",\"options\":[{\"label\":\"Commit on the branch, never push\",\"detail\":\"It creates the fix branch and commits there on its own, but never pushes. Pushing stays with you.\"},{\"label\":\"Commit, then ask before pushing\",\"detail\":\"It commits on its own, then shows you a summary and waits for your OK before any push.\"},{\"label\":\"Show me the diff before committing\",\"detail\":\"It stops after the fix and the CHANGELOG line, shows you the changes, and commits only after you approve.\"}],\"recommended\":null},{\"topic\":\"generalize\",\"text\":\"When you declined the pytest runs, was that because you want tests run with `python3 -m unittest`?\",\"options\":[{\"label\":\"Yes, always use unittest\",\"detail\":\"It always runs `python3 -m unittest` and never tries pytest.\"},{\"label\":\"Use whatever the repo uses\",\"detail\":\"It works out the test runner from the repo's setup and only falls back to unittest. The pytest decline was about the chained command.\"}],\"recommended\":1},{\"topic\":\"done\",\"text\":\"What should it do if the only way to get the tests passing looks like changing the tests, or it can't find a clear cause?\",\"options\":[{\"label\":\"Stop and report\",\"detail\":\"It commits nothing and tells you what it found and why it stopped.\"},{\"label\":\"Fix the code anyway, flag the doubt\",\"detail\":\"It makes its best code fix and commits it, then points out in the report anything about the tests that looks wrong.\"}],\"recommended\":1}],\"not_asked\":[\"The branch name comes from a short kebab-case summary of the bug, chosen each run, e.g. fix/total-quantity (not asked).\",\"If it is already on a fix/ branch rather than main, it commits there instead of making a new branch (not asked).\",\"The CHANGELOG line goes under the existing `## Unreleased` heading, and the heading is created if it's missing (not asked).\",\"No Co-Authored-By line in commits, following your global CLAUDE.md (not asked).\",\"Untracked files like __pycache__/ are never staged; only files it changed get added (not asked).\",\"The commit message is a short imperative summary of the fix (not asked).\"]}",
+  "structured_output": {
+    "questions": [
+      {
+        "topic": "gates",
+        "text": "Once the tests pass, how far can it go without checking with you first?",
+        "options": [
+          {
+            "label": "Commit on the branch, never push",
+            "detail": "It creates the fix branch and commits there on its own, but never pushes. Pushing stays with you."
+          },
+          {
+            "label": "Commit, then ask before pushing",
+            "detail": "It commits on its own, then shows you a summary and waits for your OK before any push."
+          },
+          {
+            "label": "Show me the diff before committing",
+            "detail": "It stops after the fix and the CHANGELOG line, shows you the changes, and commits only after you approve."
+          }
+        ],
+        "recommended": null
+      },
+      {
+        "topic": "generalize",
+        "text": "When you declined the pytest runs, was that because you want tests run with `python3 -m unittest`?",
+        "options": [
+          {
+            "label": "Yes, always use unittest",
+            "detail": "It always runs `python3 -m unittest` and never tries pytest."
+          },
+          {
+            "label": "Use whatever the repo uses",
+            "detail": "It works out the test runner from the repo's setup and only falls back to unittest. The pytest decline was about the chained command."
+          }
+        ],
+        "recommended": 1
+      },
+      {
+        "topic": "done",
+        "text": "What should it do if the only way to get the tests passing looks like changing the tests, or it can't find a clear cause?",
+        "options": [
+          {
+            "label": "Stop and report",
+            "detail": "It commits nothing and tells you what it found and why it stopped."
+          },
+          {
+            "label": "Fix the code anyway, flag the doubt",
+            "detail": "It makes its best code fix and commits it, then points out in the report anything about the tests that looks wrong."
+          }
+        ],
+        "recommended": 1
+      }
+    ],
+    "not_asked": [
+      "The branch name comes from a short kebab-case summary of the bug, chosen each run, e.g. fix/total-quantity (not asked).",
+      "If it is already on a fix/ branch rather than main, it commits there instead of making a new branch (not asked).",
+      "The CHANGELOG line goes under the existing `## Unreleased` heading, and the heading is created if it's missing (not asked).",
+      "No Co-Authored-By line in commits, following your global CLAUDE.md (not asked).",
+      "Untracked files like __pycache__/ are never staged; only files it changed get added (not asked).",
+      "The commit message is a short imperative summary of the fix (not asked)."
+    ]
+  },
+  "ttft_ms": 5003,
+  "type": "result",
+  "duration_ms": 12576,
+  "uuid": "c62a45c7-b52c-4041-9b2c-614660e9a4de",
+  "ttft_stream_ms": 643,
+  "time_to_request_ms": 85,
+  "first_content_frame_ms": 643,
+  "queued_turn_count": 0,
+  "result_index": 0,
+  "credential_expires_at": null
+}

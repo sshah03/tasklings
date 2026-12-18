@@ -1,0 +1,9 @@
+{
+  "cwd": "/work",
+  "hook_event_name": "UserPromptSubmit",
+  "permission_mode": "auto",
+  "prompt": "<task-notification>\n<task-id>blc3egmva</task-id>\n<tool-use-id>toolu_01JDdVj6NTASc4bhTXuAhkr7</tool-use-id>\n<output-file>/tmp/claude/tasks/blc3egmva.output</output-file>\n<status>completed</status>\n<summary>Background command \"Sleep 25 seconds then echo slept\" completed (exit code 0)</summary>\n</task-notification>",
+  "prompt_id": "bec6425b-85bb-48ec-9ca3-122ceb5c28b4",
+  "session_id": "00000000-0000-4000-8000-000000000001",
+  "transcript_path": "/Users/me/.claude/projects/-work/00000000-0000-4000-8000-000000000001.jsonl"
+}

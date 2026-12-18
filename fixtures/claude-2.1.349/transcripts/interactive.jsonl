@@ -1,0 +1,3 @@
+{"type":"permission-mode","permissionMode":"default","sessionId":"7c1e9a52-0b3d-4f6e-8a21-5d4c3b2a1f00"}
+{"type":"file-history-snapshot","messageId":"m-1","snapshot":{"trackedFileBackups":{}},"isSnapshotUpdate":false}
+{"type":"user","entrypoint":"cli","sessionId":"7c1e9a52-0b3d-4f6e-8a21-5d4c3b2a1f00","cwd":"/Users/me/project","version":"2.1.349","message":{"role":"user","content":"The tests are failing. Fix it and commit."}}

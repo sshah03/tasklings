@@ -1,0 +1,54 @@
+Grep {"glob":"*.{md,json,yaml,yml}","head_limit":20,"path":"/Users/user","pattern":"code review tweets|find-code-review"}
+  ask: searches your whole home folder: macOS would ask you before it reads private folders (Photos, iCloud Drive, Documents, other disks…). Search the run's own folder, or a narrower one
+
+Glob {"pattern":"/Users/user/**/*.md"}
+  ask: searches your whole home folder: macOS would ask you before it reads private folders (Photos, iCloud Drive, Documents, other disks…). Search the run's own folder, or a narrower one
+
+Glob {"path":"/Users/user/Library","pattern":"**/*.md"}
+  ask: searches ~/Library: macOS would ask you before it reads private folders (Photos, iCloud Drive, Documents, other disks…). Search the run's own folder, or a narrower one
+
+Grep {"path":"/Users","pattern":"x"}
+  ask: searches /Users: macOS would ask you before it reads private folders (Photos, iCloud Drive, Documents, other disks…). Search the run's own folder, or a narrower one
+
+Grep {"path":"/Volumes/Backup","pattern":"x"}
+  ask: searches /Volumes/Backup: macOS would ask you before it reads private folders (Photos, iCloud Drive, Documents, other disks…). Search the run's own folder, or a narrower one
+
+Bash {"command":"find ~ -name '*.md' -mtime -1"}
+  ask: searches your whole home folder: macOS would ask you before it reads private folders (Photos, iCloud Drive, Documents, other disks…). Search the run's own folder, or a narrower one
+
+Bash {"command":"rg -l 'code review' $HOME/Documents"}
+  ask: searches ~/Documents: macOS would ask you before it reads private folders (Photos, iCloud Drive, Documents, other disks…). Search the run's own folder, or a narrower one
+
+Bash {"command":"grep -rn tool /Users/user/Desktop"}
+  ask: searches ~/Desktop: macOS would ask you before it reads private folders (Photos, iCloud Drive, Documents, other disks…). Search the run's own folder, or a narrower one
+
+Bash {"command":"ls -lR ~/Pictures"}
+  ask: searches ~/Pictures: macOS would ask you before it reads private folders (Photos, iCloud Drive, Documents, other disks…). Search the run's own folder, or a narrower one
+
+Bash {"command":"du -sh ../../"}
+  ask: searches your whole home folder: macOS would ask you before it reads private folders (Photos, iCloud Drive, Documents, other disks…). Search the run's own folder, or a narrower one
+
+Grep {"pattern":"x"}
+  pass
+
+Glob {"pattern":"**/*.rs"}
+  pass
+
+Grep {"path":"/Users/user/Documents/project","pattern":"x"}
+  pass
+
+Read {"file_path":"/Users/user/Documents/notes.md"}
+  pass
+
+Bash {"command":"find . -name '*.md'"}
+  pass
+
+Bash {"command":"rg -l tool ~/Documents/project"}
+  pass
+
+Bash {"command":"ls -lr ~"}
+  pass
+
+Bash {"command":"grep -n tool ~/notes.md"}
+  pass
+

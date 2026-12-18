@@ -1,0 +1,19 @@
+[[permission]]
+identifier = "allow-reconnect"
+description = "Lets the page ask the shell to find the daemon again (after an upgrade or restart replaced it)."
+commands.allow = ["reconnect"]
+
+[[permission]]
+identifier = "allow-notify"
+description = "Lets the page tell the user something needs them, as a notification when the window isn't in front."
+commands.allow = ["notify"]
+
+[[permission]]
+identifier = "allow-attention"
+description = "Lets the page show how many things wait for the user on the Dock icon."
+commands.allow = ["attention"]
+
+[[permission]]
+identifier = "allow-quit"
+description = "Lets the page answer the shell's question about quitting: quit, or stay open."
+commands.allow = ["quit"]

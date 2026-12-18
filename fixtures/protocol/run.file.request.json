@@ -1,0 +1,9 @@
+{
+  "id": 34,
+  "jsonrpc": "2.0",
+  "method": "run.file",
+  "params": {
+    "id": "b7e2d104",
+    "path": "walk.md"
+  }
+}

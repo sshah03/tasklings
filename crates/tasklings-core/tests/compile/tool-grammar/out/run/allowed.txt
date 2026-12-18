@@ -1,0 +1,6 @@
+Bash(sed:*)
+Bash(git status:*)
+Edit
+Write(package.json)
+Grep
+mcp__github__get_issue

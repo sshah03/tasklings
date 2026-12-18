@@ -1,0 +1,9 @@
+/target
+.DS_Store
+web/node_modules
+web/dist
+web/vendor
+web/test-results
+web/playwright-report
+crates/tasklings-desktop/binaries
+crates/tasklings-desktop/gen

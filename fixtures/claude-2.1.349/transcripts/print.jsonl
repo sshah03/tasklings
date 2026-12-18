@@ -1,0 +1,3 @@
+{"type":"queue-operation","operation":"enqueue","sessionId":"3f2b8d14-6a7c-4e91-b0d5-9e8f7a6b5c40"}
+{"type":"queue-operation","operation":"dequeue","sessionId":"3f2b8d14-6a7c-4e91-b0d5-9e8f7a6b5c40"}
+{"type":"user","entrypoint":"sdk-cli","sessionId":"3f2b8d14-6a7c-4e91-b0d5-9e8f7a6b5c40","cwd":"/Users/me/batch/item-0017","version":"2.1.349","message":{"role":"user","content":"Check this config and report."}}

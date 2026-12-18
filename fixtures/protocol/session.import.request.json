@@ -1,0 +1,8 @@
+{
+  "id": 41,
+  "jsonrpc": "2.0",
+  "method": "session.import",
+  "params": {
+    "id": "be9c6326-a49d-45c0-97e8-58b9fad03346"
+  }
+}

@@ -1,0 +1,63 @@
+# The example from the product spec: fix red CI on one of the user's branches.
+format = 1
+name = "greenlight"
+version = 1
+engine = "claude"
+description = "Fixes red CI on one of the user's branches: finds the first real failure, fixes it with a regression test, waits for approval, then pushes and opens a draft PR."
+done_when = "Package tests pass and a draft PR links the CI run."
+steps = [
+  "Find the latest failed run (gh run list --branch {branch} --status failure)",
+  "Read the failed logs and pick the first real failure (gh run view {run_id} --log-failed)",
+  "Reproduce locally (pnpm test --filter {package})",
+  "Bisect to the breaking commit",
+  "Fix it, add a regression test, rerun the package",
+  "Push and open a draft PR that links the run (done by the runner after approval)",
+]
+assumed = [
+  "Flaky tests are listed in flaky.txt at the repo root",
+  "Packages are tested with pnpm --filter",
+]
+
+[trigger]
+kind = "manual"
+
+[[inputs]]
+name = "branch"
+default = "current_branch"
+
+[[inputs]]
+name = "package"
+default = "inferred"
+from = "failing_test_path"
+
+[[inputs]]
+name = "run_id"
+default = "latest_failed_run"
+
+[[rules]]
+text = "Retry tests listed in flaky.txt twice before investigating."
+learned_from = { turn = 5 }
+
+[never]
+commands = ["git push --force*", "pnpm add *"]
+paths = ["db/migrations/**", "package.json"]
+
+[[checkpoints]]
+before = ["git push*", "gh pr create*"]
+show = "diff"
+
+[tools]
+# `Bash(git:*)` would pre-approve `git push`, which the checkpoint gates, so
+# the compiler must drop it. The narrower git rules stay.
+allow = [
+  "Bash(gh run list:*)", "Bash(gh run view:*)", "Bash(git:*)", "Bash(git status:*)",
+  "Bash(git diff:*)", "Bash(git bisect:*)", "Bash(git commit:*)", "Bash(pnpm test:*)",
+  "Read", "Edit", "Grep",
+]
+
+[look]
+species = "chick"
+body = "#3F5170"
+shell = "#F0ECE2"
+pattern = "stripes"
+eyes = "round"

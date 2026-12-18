@@ -1,0 +1,30 @@
+{
+  "id": 40,
+  "jsonrpc": "2.0",
+  "result": {
+    "codex": {
+      "error": null,
+      "listing": false
+    },
+    "sessions": [
+      {
+        "bytes": null,
+        "error": null,
+        "folder": "~/project",
+        "from": "codex",
+        "id": "00000000-0000-7000-8000-000000000001",
+        "importing": false,
+        "modified_ms": 1795078341000
+      },
+      {
+        "bytes": 48213,
+        "error": null,
+        "folder": "~/code-project",
+        "from": "claude",
+        "id": "be9c6326-a49d-45c0-97e8-58b9fad03346",
+        "importing": false,
+        "modified_ms": 1795039445123
+      }
+    ]
+  }
+}

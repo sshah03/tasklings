@@ -1,0 +1,46 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["questions", "not_asked"],
+  "properties": {
+    "questions": {
+      "type": "array",
+      "description": "At most 5 multiple-choice questions, most important first: gates, then generalize, then rules, then done. Ask only what the session leaves open; most recipes need 2 or 3.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["topic", "text", "options", "recommended"],
+        "properties": {
+          "topic": {
+            "type": "string",
+            "enum": ["gates", "generalize", "rules", "done"],
+            "description": "gates: what it may do before checking in with the user. generalize: whether a value seen once is an input or a fixed convention. rules: confirm a correction as a standing rule. done: what counts as finished and when to stop and report."
+          },
+          "text": { "type": "string", "description": "The question, on one line, in plain words." },
+          "options": {
+            "type": "array",
+            "description": "2 to 4 distinct answers. Don't add an 'Other' option; the user always gets one.",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["label", "detail"],
+              "properties": {
+                "label": { "type": "string", "description": "A short answer, a few words." },
+                "detail": { "type": "string", "description": "What choosing it changes in the recipe, in one sentence." }
+              }
+            }
+          },
+          "recommended": {
+            "type": ["integer", "null"],
+            "description": "The 1-based number of the option the session points to, or null. Always null for gates questions: the user must choose those."
+          }
+        }
+      }
+    },
+    "not_asked": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "Open points you decided without asking, each on one line with the choice made, e.g. 'The flaky-test list stays in .flaky (not asked)'."
+    }
+  }
+}

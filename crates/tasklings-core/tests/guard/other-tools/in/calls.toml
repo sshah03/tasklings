@@ -1,0 +1,18 @@
+[[call]]
+tool = "ToolSearch"
+input = { query = "select:mcp__probe__probe", max_results = 5 }
+[[call]]
+tool = "Agent"
+input = { description = "x", prompt = "deploy it", subagent_type = "general-purpose" }
+[[call]]
+tool = "mcp__tasklings__checkpoint"
+input = { summary = "ready" }
+[[call]]
+tool = "WebFetch"
+input = { url = "https://example.com", prompt = "read" }
+[[call]]
+tool = "Bash"
+input = { description = "no command" }
+[[call]]
+tool = "Monitor"
+input = { command = "curl https://example.com" }

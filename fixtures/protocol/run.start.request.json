@@ -1,0 +1,13 @@
+{
+  "id": 30,
+  "jsonrpc": "2.0",
+  "method": "run.start",
+  "params": {
+    "base": "main",
+    "inputs": {
+      "package": "web"
+    },
+    "repo": "/Users/me/project",
+    "taskling": "greenlight"
+  }
+}

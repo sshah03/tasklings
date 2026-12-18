@@ -1,0 +1,18 @@
+ToolSearch {"max_results":5,"query":"select:mcp__probe__probe"}
+  pass
+
+Agent {"description":"x","prompt":"deploy it","subagent_type":"general-purpose"}
+  pass
+
+mcp__tasklings__checkpoint {"summary":"ready"}
+  pass
+
+WebFetch {"prompt":"read","url":"https://example.com"}
+  pass
+
+Bash {"description":"no command"}
+  ask: a Bash call without a command
+
+Monitor {"command":"curl https://example.com"}
+  deny: this taskling never runs `curl*`
+

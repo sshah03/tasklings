@@ -1,0 +1,36 @@
+[[call]]
+bash = "rm -rf build"
+[[call]]
+bash = "rm -fr build"
+[[call]]
+bash = "rm -r -f build"
+[[call]]
+bash = "rm -rfv build"
+[[call]]
+bash = "rm -r build"
+[[call]]
+bash = "rm $FLAGS build"
+[[call]]
+bash = "find . -name '*.tmp' -exec rm -rf {} +"
+[[call]]
+bash = "pnpm add lodash"
+[[call]]
+bash = "pnpm -w add lodash"
+[[call]]
+bash = "pnpm -C web add lodash"
+[[call]]
+bash = "pnpm install"
+[[call]]
+bash = "pnpm -r test"
+[[call]]
+bash = "git reset --hard HEAD~1"
+[[call]]
+bash = "git reset --soft HEAD~1"
+[[call]]
+bash = "xargs rm -rf < list.txt"
+[[call]]
+bash = '''find . -type d -execdir bash -c 'rm -rf node_modules' \;'''
+[[call]]
+bash = "pnpm --filter web add lodash"
+[[call]]
+bash = "pnpm --dir web add lodash"

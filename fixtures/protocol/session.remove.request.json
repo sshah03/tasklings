@@ -1,0 +1,8 @@
+{
+  "id": 32,
+  "jsonrpc": "2.0",
+  "method": "session.remove",
+  "params": {
+    "id": "46a00a0e-8786-4cd6-bebc-1a6aa8b07ba5"
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "error": {
+    "code": -32003,
+    "message": "this connection belongs to a run, which can only call run.checkpoint"
+  },
+  "id": 1,
+  "jsonrpc": "2.0"
+}

@@ -1,0 +1,9 @@
+{
+  "id": 33,
+  "jsonrpc": "2.0",
+  "method": "run.checkpoint",
+  "params": {
+    "branch": "fix/flaky-test",
+    "summary": "Fixed the flaky test and added a regression test."
+  }
+}

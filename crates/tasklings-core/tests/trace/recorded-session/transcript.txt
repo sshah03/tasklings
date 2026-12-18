@@ -1,0 +1,9 @@
+## Turn 1
+User: Do exactly these steps and nothing else: 1) Run the shell command: echo hello. 2) Read the file seed.txt. 3) Read the file missing.txt (it does not exist; that's expected). 4) Reply with the single word: done.
+  [1.1] Bash: echo hello -> ok
+      | hello
+  [1.2] Read: seed.txt -> ok
+      | seed
+  [1.3] Read: missing.txt -> failed: File does not exist. Note: your current working directory is /tmp/project.
+Agent: done
+

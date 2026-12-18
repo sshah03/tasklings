@@ -1,0 +1,16 @@
+[[call]]
+bash = "npm publish --access public"
+[[call]]
+bash = "npm run build"
+[[call]]
+bash = "terraform -chdir=infra apply -auto-approve"
+[[call]]
+bash = "terraform plan"
+[[call]]
+bash = "kubectl -n prod delete pod web-1"
+[[call]]
+bash = "kubectl get pods"
+[[call]]
+bash = "kubectl --namespace prod delete pod web-1"
+[[call]]
+bash = "kubectl -n prod get pods"

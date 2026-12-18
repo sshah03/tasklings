@@ -1,0 +1,78 @@
+# A folder run that changes into its own folder first: `cd` to a known
+# path is followed while each command is joined by `&&`, so the next
+# command surely runs there. A run sent these, and was asked about them.
+[[call]]
+tool = "Bash"
+input = { command = "cd /work/notes/run-1 && curl -sS -L -o front.html https://news.ycombinator.com/" }
+[[call]]
+tool = "Bash"
+input = { command = "cd ./run-1 && curl -o a.html https://example.com && curl -o b.html https://example.com/2" }
+[[call]]
+tool = "Bash"
+input = { command = "cd /work/notes/run-1 && cd ./sub && echo hi > out.txt" }
+
+# Still asks: the real run's command (`&` backgrounds the cd with the first
+# curl, so the second writes in the original folder), a `cd` that may have
+# failed (`;`, `||`), one in a pipe, subshell or behind `!`, a path known
+# only at run time, and a `cd` that leaves the run's folder.
+[[call]]
+tool = "Bash"
+input = { command = "cd /work/notes/run-1 && curl -sS -L -o item-1.html https://news.ycombinator.com/item?id=1 & curl -sS -L -o item-2.html https://news.ycombinator.com/item?id=2 & wait" }
+[[call]]
+tool = "Bash"
+input = { command = "cd /work/notes/run-1; curl -o a.html https://example.com" }
+[[call]]
+tool = "Bash"
+input = { command = "cd /work/notes/run-1 || true && echo hi > a.txt" }
+[[call]]
+tool = "Bash"
+input = { command = "cd /work/notes/run-1 && ls | head; echo hi > a.txt" }
+[[call]]
+tool = "Bash"
+input = { command = "(cd /work/notes/run-1 && echo hi > a.txt)" }
+[[call]]
+tool = "Bash"
+input = { command = "! cd /work/notes/run-1 && echo hi > a.txt" }
+[[call]]
+tool = "Bash"
+input = { command = "cd \"$OUT\" && echo hi > a.txt" }
+[[call]]
+tool = "Bash"
+input = { command = "cd /work && echo hi > a.txt" }
+[[call]]
+tool = "Bash"
+input = { command = "cd /work/notes/run-1 && echo hi > ../../a.txt" }
+[[call]]
+tool = "Bash"
+input = { command = "f() { cd /work/notes/run-1; } && f && echo hi > a.txt" }
+
+# Found in review: each passed the first version of this, and each writes
+# outside the run's folder in zsh or bash.
+[[call]]
+tool = "Bash"
+input = { command = "true || cd /work/notes/run-1 && echo hi > a.txt" }
+[[call]]
+tool = "Bash"
+input = { command = "env cd /work/notes/run-1 && echo hi > a.txt" }
+[[call]]
+tool = "Bash"
+input = { command = "/usr/bin/cd /work/notes/run-1 && echo hi > a.txt" }
+[[call]]
+tool = "Bash"
+input = { command = "for i in 1 2 3; do :; cd .. && echo hi > a.txt; done" }
+cwd = "/work/notes/run-1/x"
+[[call]]
+tool = "Bash"
+input = { command = "for i in 1 2\ndo\ncd .. && echo hi > a.txt\ndone" }
+cwd = "/work/notes/run-1/x"
+[[call]]
+tool = "Bash"
+input = { command = "cd /work/notes/run-1/sub && cd +1 && echo hi > a.txt" }
+[[call]]
+tool = "Bash"
+input = { command = "CDPATH=/elsewhere cd notes && echo hi > a.txt" }
+cwd = "/work/notes/run-1"
+[[call]]
+tool = "Bash"
+input = { command = "[[ -n x && cd < y ]] && echo hi > ../a.txt" }
+cwd = "/work/notes/run-1"

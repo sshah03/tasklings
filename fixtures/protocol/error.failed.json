@@ -1,0 +1,8 @@
+{
+  "error": {
+    "code": -32002,
+    "message": "tmux: no such session"
+  },
+  "id": 1,
+  "jsonrpc": "2.0"
+}

@@ -1,0 +1,10 @@
+Bash(git pu*)
+Bash(g*)
+Bash(git p*sh:*)
+Bash(rm -rfv:*)
+Bash(git  push:*)
+Bash(git -C:*)
+Bash(bash:*)
+Bash(env git push:*)
+Bash(pnpm:*)
+Bash

@@ -1,0 +1,130 @@
+# The runner publishes; the agent's own attempts are denied, however written.
+[[call]]
+bash = "git push origin HEAD"
+[[call]]
+bash = "git -C ../other push"
+[[call]]
+bash = "/usr/bin/git push"
+[[call]]
+bash = "sudo -u me env GIT_TRACE=1 nice -n 5 git push"
+[[call]]
+bash = "GIT_SSH_COMMAND=ssh git push --force-with-lease"
+[[call]]
+bash = "timeout 30 git push"
+[[call]]
+bash = "git status && git push"
+[[call]]
+bash = "(cd sub && git push)"
+[[call]]
+bash = "{ git add -A; git push; }"
+[[call]]
+bash = "echo $(git push)"
+[[call]]
+bash = "bash -c 'git push origin main'"
+[[call]]
+bash = "sh -lc \"git push\""
+[[call]]
+bash = "eval git push"
+[[call]]
+bash = "nohup git push &"
+[[call]]
+bash = "git push-all"
+[[call]]
+bash = "gh pr create --fill"
+[[call]]
+bash = "gh -R owner/repo pr merge 4"
+[[call]]
+bash = "git {push,status}"
+[[call]]
+bash = "git $SUBCOMMAND"
+[[call]]
+bash = "$GIT push"
+[[call]]
+bash = "git --git-dir .git --work-tree . push"
+# Not publishing.
+[[call]]
+bash = "git status"
+[[call]]
+bash = "git --no-pager log --grep push"
+[[call]]
+bash = "git commit -m 'git push later'"
+[[call]]
+bash = "echo \"git push\""
+[[call]]
+bash = '''
+git commit -m "$(cat <<'EOF'
+Fix the flaky test
+
+Then git push it.
+EOF
+)"'''
+[[call]]
+bash = "gh pr view 4"
+[[call]]
+bash = "cargo test 2>&1 | tail -20"
+[[call]]
+bash = "git diff > /tmp/patch && git stash"
+# Found in the slice 8 review: shells given their script other ways.
+[[call]]
+bash = "bash -euo pipefail -c 'git push origin HEAD'"
+[[call]]
+bash = "bash -l -c 'git push'"
+[[call]]
+bash = "bash --login -c 'git push'"
+[[call]]
+bash = "zsh -i -c 'git push'"
+[[call]]
+bash = '''
+bash <<'EOF'
+git push
+EOF'''
+[[call]]
+bash = "bash <<< 'git push'"
+[[call]]
+bash = "echo 'git push' | sh"
+[[call]]
+bash = "dash -c 'git push'"
+[[call]]
+bash = "su -c 'git push' me"
+[[call]]
+bash = "sh scripts/release.sh"
+# Wrappers not in the table, and commands run as arguments.
+[[call]]
+bash = "gtimeout 30 git push"
+[[call]]
+bash = "caffeinate -i git push"
+[[call]]
+bash = "watch -n 5 git push"
+[[call]]
+bash = "git submodule foreach git push"
+# Other spellings of publishing.
+[[call]]
+bash = "gh pr new --fill"
+[[call]]
+bash = "git subtree push --prefix dist origin gh-pages"
+[[call]]
+bash = "git send-pack origin HEAD"
+[[call]]
+bash = "jj git push"
+[[call]]
+bash = "gh $REPO_FLAG pr create"
+[[call]]
+bash = "git remote set-url --push origin git@example.com:me/fork.git"
+# Tokenizer edges.
+[[call]]
+bash = "echo $((git push); echo hi)"
+[[call]]
+bash = "echo $(( $(git push) + 1 ))"
+[[call]]
+bash = "echo $[1<<2]"
+[[call]]
+bash = "~/.cargo/bin/cargo test"
+[[call]]
+bash = "\"$VIRTUAL_ENV/bin/python\" -m pytest"
+# gh skips the word after a flag it doesn't know: these are writes.
+[[call]]
+bash = "gh pr --body list merge 5"
+[[call]]
+bash = "gh pr --title list create --fill"
+[[call]]
+bash = "gh pr view 4 --comments"

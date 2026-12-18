@@ -1,0 +1,17 @@
+{
+  "id": 11,
+  "jsonrpc": "2.0",
+  "method": "hatch.install",
+  "params": {
+    "browser_actions": "allow",
+    "id": "9b1c0d2e-3f4a-4b5c-8d6e-7f8091a2b3c4",
+    "look": {
+      "body": "#3E8E86",
+      "eyes": "round",
+      "pattern": "dots",
+      "shell": "#E2B13C",
+      "species": "moth"
+    },
+    "name": "fix-tests"
+  }
+}

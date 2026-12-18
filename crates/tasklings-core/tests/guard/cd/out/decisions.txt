@@ -1,0 +1,63 @@
+Bash {"command":"cd /work/notes/run-1 && curl -sS -L -o front.html https://news.ycombinator.com/"}
+  pass
+
+Bash {"command":"cd ./run-1 && curl -o a.html https://example.com && curl -o b.html https://example.com/2"}
+  pass
+
+Bash {"command":"cd /work/notes/run-1 && cd ./sub && echo hi > out.txt"}
+  pass
+
+Bash {"command":"cd /work/notes/run-1 && curl -sS -L -o item-1.html https://news.ycombinator.com/item?id=1 & curl -sS -L -o item-2.html https://news.ycombinator.com/item?id=2 & wait"}
+  ask: writes to a path relative to a directory changed earlier in the command
+
+Bash {"command":"cd /work/notes/run-1; curl -o a.html https://example.com"}
+  ask: writes to a path relative to a directory changed earlier in the command
+
+Bash {"command":"cd /work/notes/run-1 || true && echo hi > a.txt"}
+  ask: writes to a path relative to a directory changed earlier in the command
+
+Bash {"command":"cd /work/notes/run-1 && ls | head; echo hi > a.txt"}
+  ask: writes to a path relative to a directory changed earlier in the command
+
+Bash {"command":"(cd /work/notes/run-1 && echo hi > a.txt)"}
+  ask: writes to a path relative to a directory changed earlier in the command
+
+Bash {"command":"! cd /work/notes/run-1 && echo hi > a.txt"}
+  ask: writes to a path relative to a directory changed earlier in the command
+
+Bash {"command":"cd \"$OUT\" && echo hi > a.txt"}
+  ask: writes to a path relative to a directory changed earlier in the command
+
+Bash {"command":"cd /work && echo hi > a.txt"}
+  ask: writes outside this run's folder (/work/notes/run-1)
+
+Bash {"command":"cd /work/notes/run-1 && echo hi > ../../a.txt"}
+  ask: writes outside this run's folder (/work/notes/run-1)
+
+Bash {"command":"f() { cd /work/notes/run-1; } && f && echo hi > a.txt"}
+  ask: writes to a path relative to a directory changed earlier in the command
+
+Bash {"command":"true || cd /work/notes/run-1 && echo hi > a.txt"}
+  ask: writes to a path relative to a directory changed earlier in the command
+
+Bash {"command":"env cd /work/notes/run-1 && echo hi > a.txt"}
+  ask: writes to a path relative to a directory changed earlier in the command
+
+Bash {"command":"/usr/bin/cd /work/notes/run-1 && echo hi > a.txt"}
+  ask: writes to a path relative to a directory changed earlier in the command
+
+Bash {"command":"for i in 1 2 3; do :; cd .. && echo hi > a.txt; done"}
+  ask: writes to a path relative to a directory changed earlier in the command
+
+Bash {"command":"for i in 1 2\ndo\ncd .. && echo hi > a.txt\ndone"}
+  ask: writes to a path relative to a directory changed earlier in the command
+
+Bash {"command":"cd /work/notes/run-1/sub && cd +1 && echo hi > a.txt"}
+  ask: writes to a path relative to a directory changed earlier in the command
+
+Bash {"command":"CDPATH=/elsewhere cd notes && echo hi > a.txt"}
+  ask: writes to a path relative to a directory changed earlier in the command
+
+Bash {"command":"[[ -n x && cd < y ]] && echo hi > ../a.txt"}
+  ask: writes to a path relative to a directory changed earlier in the command
+

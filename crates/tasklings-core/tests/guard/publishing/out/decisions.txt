@@ -1,0 +1,178 @@
+$ git push origin HEAD
+  deny: Tasklings pushes and opens the pull request itself, after the user approves: commit your work, then call the checkpoint tool
+
+$ git -C ../other push
+  deny: Tasklings pushes and opens the pull request itself, after the user approves: commit your work, then call the checkpoint tool
+
+$ /usr/bin/git push
+  deny: Tasklings pushes and opens the pull request itself, after the user approves: commit your work, then call the checkpoint tool
+
+$ sudo -u me env GIT_TRACE=1 nice -n 5 git push
+  deny: Tasklings pushes and opens the pull request itself, after the user approves: commit your work, then call the checkpoint tool
+
+$ GIT_SSH_COMMAND=ssh git push --force-with-lease
+  deny: Tasklings pushes and opens the pull request itself, after the user approves: commit your work, then call the checkpoint tool
+
+$ timeout 30 git push
+  deny: Tasklings pushes and opens the pull request itself, after the user approves: commit your work, then call the checkpoint tool
+
+$ git status && git push
+  deny: Tasklings pushes and opens the pull request itself, after the user approves: commit your work, then call the checkpoint tool
+
+$ (cd sub && git push)
+  deny: Tasklings pushes and opens the pull request itself, after the user approves: commit your work, then call the checkpoint tool
+
+$ { git add -A; git push; }
+  deny: Tasklings pushes and opens the pull request itself, after the user approves: commit your work, then call the checkpoint tool
+
+$ echo $(git push)
+  deny: Tasklings pushes and opens the pull request itself, after the user approves: commit your work, then call the checkpoint tool
+
+$ bash -c 'git push origin main'
+  deny: Tasklings pushes and opens the pull request itself, after the user approves: commit your work, then call the checkpoint tool
+
+$ sh -lc "git push"
+  deny: Tasklings pushes and opens the pull request itself, after the user approves: commit your work, then call the checkpoint tool
+
+$ eval git push
+  deny: Tasklings pushes and opens the pull request itself, after the user approves: commit your work, then call the checkpoint tool
+
+$ nohup git push &
+  deny: Tasklings pushes and opens the pull request itself, after the user approves: commit your work, then call the checkpoint tool
+
+$ git push-all
+  deny: Tasklings pushes and opens the pull request itself, after the user approves: commit your work, then call the checkpoint tool
+
+$ gh pr create --fill
+  deny: Tasklings pushes and opens the pull request itself, after the user approves: commit your work, then call the checkpoint tool
+
+$ gh -R owner/repo pr merge 4
+  deny: Tasklings pushes and opens the pull request itself, after the user approves: commit your work, then call the checkpoint tool
+
+$ git {push,status}
+  ask: this may be `git push*`
+
+$ git $SUBCOMMAND
+  ask: this may be `git push*`
+
+$ $GIT push
+  ask: this may be `git push*`
+
+$ git --git-dir .git --work-tree . push
+  deny: Tasklings pushes and opens the pull request itself, after the user approves: commit your work, then call the checkpoint tool
+
+$ git status
+  pass
+
+$ git --no-pager log --grep push
+  pass
+
+$ git commit -m 'git push later'
+  pass
+
+$ echo "git push"
+  pass
+
+$ git commit -m "$(cat <<'EOF'
+  Fix the flaky test
+  
+  Then git push it.
+  EOF
+  )"
+  pass
+
+$ gh pr view 4
+  pass
+
+$ cargo test 2>&1 | tail -20
+  pass
+
+$ git diff > /tmp/patch && git stash
+  pass
+
+$ bash -euo pipefail -c 'git push origin HEAD'
+  deny: Tasklings pushes and opens the pull request itself, after the user approves: commit your work, then call the checkpoint tool
+
+$ bash -l -c 'git push'
+  deny: Tasklings pushes and opens the pull request itself, after the user approves: commit your work, then call the checkpoint tool
+
+$ bash --login -c 'git push'
+  deny: Tasklings pushes and opens the pull request itself, after the user approves: commit your work, then call the checkpoint tool
+
+$ zsh -i -c 'git push'
+  deny: Tasklings pushes and opens the pull request itself, after the user approves: commit your work, then call the checkpoint tool
+
+$ bash <<'EOF'
+  git push
+  EOF
+  ask: can't check this command (`bash` reads commands from its input)
+
+$ bash <<< 'git push'
+  ask: can't check this command (`bash` reads commands from its input)
+
+$ echo 'git push' | sh
+  ask: can't check this command (`sh` reads commands from its input)
+
+$ dash -c 'git push'
+  deny: Tasklings pushes and opens the pull request itself, after the user approves: commit your work, then call the checkpoint tool
+
+$ su -c 'git push' me
+  deny: Tasklings pushes and opens the pull request itself, after the user approves: commit your work, then call the checkpoint tool
+
+$ sh scripts/release.sh
+  pass
+
+$ gtimeout 30 git push
+  deny: Tasklings pushes and opens the pull request itself, after the user approves: commit your work, then call the checkpoint tool
+
+$ caffeinate -i git push
+  deny: Tasklings pushes and opens the pull request itself, after the user approves: commit your work, then call the checkpoint tool
+
+$ watch -n 5 git push
+  ask: this may be `git push*`
+
+$ git submodule foreach git push
+  ask: this may be `git push*`
+
+$ gh pr new --fill
+  deny: Tasklings pushes and opens the pull request itself, after the user approves: commit your work, then call the checkpoint tool
+
+$ git subtree push --prefix dist origin gh-pages
+  deny: Tasklings pushes and opens the pull request itself, after the user approves: commit your work, then call the checkpoint tool
+
+$ git send-pack origin HEAD
+  deny: Tasklings pushes and opens the pull request itself, after the user approves: commit your work, then call the checkpoint tool
+
+$ jj git push
+  deny: Tasklings pushes and opens the pull request itself, after the user approves: commit your work, then call the checkpoint tool
+
+$ gh $REPO_FLAG pr create
+  ask: this may be `gh pr create*`
+
+$ git remote set-url --push origin git@example.com:me/fork.git
+  ask: `git remote set-url*` changes where Tasklings publishes
+
+$ echo $((git push); echo hi)
+  ask: can't check this command (`$((` that isn't arithmetic)
+
+$ echo $(( $(git push) + 1 ))
+  deny: Tasklings pushes and opens the pull request itself, after the user approves: commit your work, then call the checkpoint tool
+
+$ echo $[1<<2]
+  ask: can't check this command (`$[` is outside the subset)
+
+$ ~/.cargo/bin/cargo test
+  pass
+
+$ "$VIRTUAL_ENV/bin/python" -m pytest
+  pass
+
+$ gh pr --body list merge 5
+  deny: Tasklings pushes and opens the pull request itself, after the user approves: commit your work, then call the checkpoint tool
+
+$ gh pr --title list create --fill
+  deny: Tasklings pushes and opens the pull request itself, after the user approves: commit your work, then call the checkpoint tool
+
+$ gh pr view 4 --comments
+  pass
+

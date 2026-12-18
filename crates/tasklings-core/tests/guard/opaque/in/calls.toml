@@ -1,0 +1,56 @@
+# Outside the subset: asked about, unless something before it is denied.
+[[call]]
+bash = "echo `date`"
+[[call]]
+bash = "case $x in a) deploy;; esac"
+[[call]]
+bash = "f() { deploy; }; f"
+[[call]]
+bash = "echo 'unterminated"
+[[call]]
+bash = "echo $'\\x41'"
+[[call]]
+bash = "arr=(a b) && echo ok"
+[[call]]
+bash = "bash -c \"$SCRIPT\""
+[[call]]
+bash = "env -S 'git push' x"
+[[call]]
+bash = '''
+cat <<EOF
+$(deploy)
+EOF'''
+[[call]]
+bash = "echo $(echo $(echo $(echo $(echo $(echo $(echo $(echo $(echo $(echo hi)))))))))"
+[[call]]
+bash = "git push; echo `date`"
+# Inside the subset.
+[[call]]
+bash = '''
+for f in *.rs; do
+  rustfmt "$f"
+done'''
+[[call]]
+bash = "if [ -f Cargo.toml ]; then cargo build; fi"
+[[call]]
+bash = "[[ $a > $b ]] && echo bigger"
+[[call]]
+bash = "diff <(sort a) <(sort b)"
+[[call]]
+bash = "echo $((1 + 2))"
+[[call]]
+bash = "echo rows=$(($(wc -l < data.csv) - 1))"
+[[call]]
+bash = "echo $(( $((2 * 3)) + 1 ))"
+[[call]]
+bash = "echo $(( `wc -l < f` - 1 ))"
+[[call]]
+bash = "grep -c $'\\r' data.csv"
+[[call]]
+bash = "printf $'a\\'b\\n' && git push"
+[[call]]
+bash = "x=1 y=$(date) make deploy-docs # deploy the docs"
+[[call]]
+bash = '''
+cargo build \
+  --release'''

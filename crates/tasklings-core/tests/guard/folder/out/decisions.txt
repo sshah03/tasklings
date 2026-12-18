@@ -1,0 +1,195 @@
+Write {"file_path":"/Users/user/Walks/walk-2026-12-16-1400/walk.md"}
+  pass
+
+Write {"file_path":"walk-2026-12-16-1400/data/forecast.xml"}
+  pass
+
+$ python3 parse.py > walk-2026-12-16-1400/hours.txt 2>/dev/null
+  pass
+
+$ cd walk-2026-12-16-1400 && echo ok > done.txt
+  ask: writes to a path relative to a directory changed earlier in the command
+
+$ for f in walk-2026-12-16-1400/*.csv; do echo "$f $(($(wc -l < "$f") - 1))"; done
+  pass
+
+$ echo $(( $(rm notes.txt; echo 1) + 1 ))
+  ask: writes outside this run's folder (/Users/user/Walks/walk-2026-12-16-1400)
+
+$ rm $'notes\n.txt'
+  ask: writes to a path known only at run time
+
+Edit {"file_path":"/Users/user/Walks/walk-2026-12-15-1400/walk.md"}
+  ask: writes outside this run's folder (/Users/user/Walks/walk-2026-12-16-1400)
+
+Write {"file_path":"/Users/user/Walks/notes.md"}
+  ask: writes outside this run's folder (/Users/user/Walks/walk-2026-12-16-1400)
+
+$ echo x > /tmp/scratch.txt
+  ask: writes outside this run's folder (/Users/user/Walks/walk-2026-12-16-1400)
+
+Write {"file_path":"/Users/user/.claude/projects/-Users-user-Walks/memory/walk.md"}
+  ask: writes outside this run's folder (/Users/user/Walks/walk-2026-12-16-1400)
+
+$ echo x > walk-2026-12-16-1400/../escape.txt
+  ask: writes outside this run's folder (/Users/user/Walks/walk-2026-12-16-1400)
+
+$ echo x > "$OUT"
+  ask: writes to a path known only at run time
+
+Read {"file_path":"/Users/user/Walks/walk-2026-12-15-1400/walk.md"}
+  pass
+
+$ curl -s https://dd.weather.gc.ca/today/citypage_weather/ON/ 2>&1 | head
+  pass
+
+Write {"file_path":"/Users/user/.tasklings/runs/x/policy.json"}
+  deny: Tasklings' own files are off limits inside a run
+
+$ curl -s https://example.com/feed > walk-2026-12-16-1400/forecast-$(date +%F).json
+  pass
+
+$ echo x > "/Users/user/Walks/walk-2026-12-16-1400/note-$N.md"
+  pass
+
+$ echo x > /Users/user/Walks/notes-$(date +%F).md
+  ask: writes to a path known only at run time
+
+$ echo x > walk-2026-12-16-1400/$SUB/../../escape.md
+  ask: writes to a path known only at run time
+
+$ echo x > $RUN/walk.md
+  ask: writes to a path known only at run time
+
+$ echo progress > /dev/fd/2
+  pass
+
+$ git push origin HEAD
+  deny: this run works in a folder and publishes nothing; leave the work in its folder
+
+$ curl -sSL -o /Users/user/Walks/walk-2026-12-16-1400/feed.xml https://example.com/feed
+  pass
+
+$ curl -sSLo /Users/user/feed.xml https://example.com/feed
+  ask: writes outside this run's folder (/Users/user/Walks/walk-2026-12-16-1400)
+
+$ curl -s -O https://example.com/feed.xml
+  ask: writes outside this run's folder (/Users/user/Walks/walk-2026-12-16-1400)
+
+$ curl -s -O --output-dir walk-2026-12-16-1400 https://example.com/feed.xml
+  pass
+
+$ curl -s https://example.com/feed | tee /Users/user/Walks/walk-2026-12-16-1400/feed.xml
+  pass
+
+$ cp walk-2026-12-15-1400/walk.md walk-2026-12-16-1400/yesterday.md
+  pass
+
+$ cp walk-2026-12-16-1400/walk.md /Users/user/Desktop/
+  ask: writes outside this run's folder (/Users/user/Walks/walk-2026-12-16-1400)
+
+$ mv /Users/user/Walks/notes.md walk-2026-12-16-1400/
+  ask: writes outside this run's folder (/Users/user/Walks/walk-2026-12-16-1400)
+
+$ rm -rf walk-2026-12-15-1400
+  ask: writes outside this run's folder (/Users/user/Walks/walk-2026-12-16-1400)
+
+$ mkdir -p walk-2026-12-16-1400/scripts walk-2026-12-16-1400/dl
+  pass
+
+$ sed -i '' 's/a/b/' notes.md
+  ask: writes outside this run's folder (/Users/user/Walks/walk-2026-12-16-1400)
+
+$ sed -n 1,5p notes.md
+  pass
+
+$ wget -q -O - https://example.com/feed
+  pass
+
+$ wget -q https://example.com/feed.xml
+  ask: writes outside this run's folder (/Users/user/Walks/walk-2026-12-16-1400)
+
+$ tar -xzf walk-2026-12-16-1400/data.tgz -C walk-2026-12-16-1400/data
+  pass
+
+$ unzip -q walk-2026-12-16-1400/data.zip
+  ask: writes outside this run's folder (/Users/user/Walks/walk-2026-12-16-1400)
+
+$ find . -name '*.log' -mtime +30 -delete
+  ask: writes outside this run's folder (/Users/user/Walks/walk-2026-12-16-1400)
+
+$ find logs -name '*.log' -exec rm {} +
+  ask: writes to a path known only at run time
+
+$ find walk-2026-12-16-1400 -name '*.tmp' -delete
+  pass
+
+$ find . -name '*.md' -print
+  pass
+
+$ ls *.log | xargs rm
+  ask: writes to a path known only at run time
+
+$ find . -name '*.log' -print0 | xargs -0 rm -f
+  ask: writes to a path known only at run time
+
+$ git clean -fdx
+  ask: writes outside this run's folder (/Users/user/Walks/walk-2026-12-16-1400)
+
+$ git -C /Users/user/Walks rm old.md
+  ask: writes outside this run's folder (/Users/user/Walks/walk-2026-12-16-1400)
+
+$ git status
+  pass
+
+$ truncate -s 0 app.log
+  ask: writes outside this run's folder (/Users/user/Walks/walk-2026-12-16-1400)
+
+$ gzip old.log
+  ask: writes outside this run's folder (/Users/user/Walks/walk-2026-12-16-1400)
+
+$ gzip -c walk-2026-12-16-1400/walk.md > walk-2026-12-16-1400/walk.md.gz
+  pass
+
+$ chmod 600 notes.md
+  ask: writes outside this run's folder (/Users/user/Walks/walk-2026-12-16-1400)
+
+$ sort -o names.txt names.txt
+  ask: writes outside this run's folder (/Users/user/Walks/walk-2026-12-16-1400)
+
+$ sort names.txt > walk-2026-12-16-1400/sorted.txt
+  pass
+
+$ find . -name '*.md' -exec grep -l walk {} +
+  pass
+
+$ find . -name '*.md' -fprint list.txt
+  ask: writes outside this run's folder (/Users/user/Walks/walk-2026-12-16-1400)
+
+$ gunzip -c data.gz > walk-2026-12-16-1400/data.txt
+  pass
+
+$ xz -l data.xz
+  pass
+
+$ git checkout -- .
+  ask: writes outside this run's folder (/Users/user/Walks/walk-2026-12-16-1400)
+
+$ git stash
+  ask: writes outside this run's folder (/Users/user/Walks/walk-2026-12-16-1400)
+
+$ rsync -a --remove-source-files inbox/ walk-2026-12-16-1400/inbox/
+  ask: writes outside this run's folder (/Users/user/Walks/walk-2026-12-16-1400)
+
+$ zip walk-2026-12-16-1400/old.zip a.png b.png && unzip -t walk-2026-12-16-1400/old.zip
+  pass
+
+$ zip -m walk-2026-12-16-1400/old.zip a.png
+  ask: writes outside this run's folder (/Users/user/Walks/walk-2026-12-16-1400)
+
+$ zip old.zip a.png
+  ask: writes outside this run's folder (/Users/user/Walks/walk-2026-12-16-1400)
+
+$ unzip -l walk-2026-12-16-1400/old.zip
+  pass
+

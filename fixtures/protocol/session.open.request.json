@@ -1,0 +1,12 @@
+{
+  "id": 4,
+  "jsonrpc": "2.0",
+  "method": "session.open",
+  "params": {
+    "args": [
+      "--model",
+      "opus"
+    ],
+    "cwd": "/Users/me/project"
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "cwd": "/work",
+  "hook_event_name": "UserPromptSubmit",
+  "permission_mode": "auto",
+  "prompt": "<task-notification>\n<task-id>kstas3m2g</task-id>\n<status>failed</status>\n<summary>MCP task kstas3m2g (tasklings/checkpoint) failed.</summary>\n<result>\nTask failed: MCP server \"tasklings\" tool \"checkpoint\" sent no response or progress for 1800s; aborting. If this server is configured in your MCP settings, set a per-server \"timeout\" (ms) to allow longer silent runs for just this server; otherwise set CLAUDE_CODE_MCP_TOOL_IDLE_TIMEOUT (ms) globally (0 disables).\n</result>\n</task-notification>",
+  "prompt_id": "ec7f6cd2-686a-42dc-9910-bf39ebbf7174",
+  "scratchpad_dir": "/tmp/scratchpad",
+  "session_id": "00000000-0000-4000-8000-000000000001",
+  "transcript_path": "/home/.claude/projects/-work/00000000-0000-4000-8000-000000000001.jsonl"
+}

@@ -1,0 +1,51 @@
+{
+  "cwd": "/tmp/project",
+  "id": "corr-session",
+  "imported": null,
+  "looks_repeatable": false,
+  "started_ms": 1795000000000,
+  "term": null,
+  "turns": [
+    {
+      "actions": [
+        {
+          "error": null,
+          "outcome": "ok",
+          "tool": "Bash",
+          "what": "pnpm test"
+        },
+        {
+          "error": null,
+          "outcome": "declined",
+          "tool": "Edit",
+          "what": "src/totals.ts"
+        }
+      ],
+      "finished": false,
+      "number": 1,
+      "prompt": "fix the failing tests",
+      "reply": null
+    },
+    {
+      "actions": [
+        {
+          "error": null,
+          "outcome": "interrupted",
+          "tool": "Bash",
+          "what": "pnpm lint --fix"
+        },
+        {
+          "error": "File does not exist.",
+          "outcome": "failed",
+          "tool": "Read",
+          "what": "missing.txt"
+        }
+      ],
+      "finished": true,
+      "number": 2,
+      "prompt": "no, don't edit that file.\nRun the linter first.",
+      "reply": "Stopped before changing anything."
+    }
+  ],
+  "waiting": null
+}

@@ -1,0 +1,30 @@
+{
+  "id": 23,
+  "jsonrpc": "2.0",
+  "method": "automation.set",
+  "params": {
+    "automation": {
+      "base": "main",
+      "digest": "5c2b9e0f7a1d3e84",
+      "force": true,
+      "inputs": {
+        "package": "web"
+      },
+      "repo": "/Users/me/project",
+      "version": 2,
+      "when": {
+        "schedule": {
+          "at": "09:00",
+          "days": [
+            "mon",
+            "tue",
+            "wed",
+            "thu",
+            "fri"
+          ]
+        }
+      }
+    },
+    "name": "fix-tests"
+  }
+}

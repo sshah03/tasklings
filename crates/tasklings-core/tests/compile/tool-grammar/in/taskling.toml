@@ -1,0 +1,34 @@
+# Rules that once slipped past the compiler: several rules in
+# one entry, a lower-case tool name, a compound pattern, and shell rules while
+# paths are protected. Only the last two may be pre-approved.
+format = 1
+name = "tool-grammar"
+version = 1
+engine = "claude"
+description = "Exercises how the compiler reads tool rules."
+done_when = "Never runs."
+steps = ["Nothing"]
+
+[trigger]
+kind = "manual"
+
+[never]
+paths = ["migrations/**"]
+
+[[checkpoints]]
+before = ["git push*"]
+show = "diff"
+
+[tools]
+allow = [
+  "Read, Bash(git push:*)",
+  "bash(git push:*)",
+  "Bash(git status && git push)",
+  "Bash(sed:*)",
+  "Bash(git status:*)",
+  "Bash",
+  "Edit",
+  "Write(package.json)",
+  "Grep",
+  "mcp__github__get_issue",
+]

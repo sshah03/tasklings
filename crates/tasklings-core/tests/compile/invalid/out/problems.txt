@@ -1,0 +1,14 @@
+format is 2, but this version reads format 1
+name may only use lowercase letters, digits and hyphens
+name can't start or end with a hyphen or contain two in a row
+description is empty
+input `Branch` may only use lowercase letters, digits and underscores
+step 1 uses `{package}`, which isn't an input
+steps contains a `$<digit>` argument, which Claude Code would expand when the skill loads
+rules contains a line break
+inputs contains a `!` command, which Claude Code would expand when the skill loads
+never.commands contains an empty pattern
+never.commands pattern `*` names no command; start it with the program, like `git push*`
+checkpoints.before contains a backtick
+checkpoints.before pattern `git p*sh` has a `*` before the end; only a trailing `*` is supported
+a checkpoint has no `before` commands

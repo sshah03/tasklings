@@ -1,0 +1,64 @@
+# Going to the recipe's sites, or under them, passes; anywhere else asks.
+[[call]]
+tool = "mcp__claude-in-chrome__navigate"
+input = { url = "https://x.com/search?q=code%20review&f=live", tabId = 1 }
+[[call]]
+tool = "mcp__claude-in-chrome__navigate"
+input = { url = "mobile.x.com/home" }
+[[call]]
+tool = "mcp__claude-in-chrome__navigate"
+input = { url = "https://notx.com/" }
+[[call]]
+tool = "mcp__claude-in-chrome__navigate"
+input = { url = "https://x.com.evil.example/" }
+[[call]]
+tool = "mcp__claude-in-chrome__navigate"
+input = { url = "back" }
+[[call]]
+tool = "mcp__claude-in-chrome__navigate"
+input = { url = "javascript:alert(1)" }
+# Reads pass.
+[[call]]
+tool = "mcp__claude-in-chrome__get_page_text"
+input = { tabId = 1 }
+[[call]]
+tool = "mcp__claude-in-chrome__tabs_context_mcp"
+input = {}
+# Actions ask: this recipe doesn't allow them.
+[[call]]
+tool = "mcp__claude-in-chrome__javascript_tool"
+input = { action = "javascript_exec", tabId = 1, text = "document.title" }
+[[call]]
+tool = "mcp__claude-in-chrome__computer"
+input = { action = "screenshot", tabId = 1 }
+[[call]]
+tool = "mcp__claude-in-chrome__form_input"
+input = { ref = "ref_1", value = "hello", tabId = 1 }
+[[call]]
+tool = "mcp__claude-in-chrome__a_tool_added_later"
+input = {}
+# Not the browser: still another server's tool.
+[[call]]
+tool = "mcp__claude-in-chromex__navigate"
+input = { url = "https://x.com" }
+# An address a browser reads differently from a plain split, and a batch.
+[[call]]
+tool = "mcp__claude-in-chrome__navigate"
+input = { url = 'https://evil.com\@x.com' }
+[[call]]
+tool = "mcp__claude-in-chrome__browser_batch"
+input = { actions = [{ name = "navigate", input = { url = "https://x.com" } }] }
+[[call]]
+tool = "mcp__claude-in-chrome__read_network_requests"
+input = { tabId = 1 }
+# A batch is as strict as its strictest step (reads and listed sites pass;
+# an unlisted site or an action asks here), and an unreadable one asks.
+[[call]]
+tool = "mcp__claude-in-chrome__browser_batch"
+input = { actions = [{ name = "get_page_text", input = { tabId = 1 } }, { name = "navigate", input = { url = "https://evil.example" } }] }
+[[call]]
+tool = "mcp__claude-in-chrome__browser_batch"
+input = { actions = [{ name = "javascript_tool", input = { action = "javascript_exec", tabId = 1, text = "document.title" } }] }
+[[call]]
+tool = "mcp__claude-in-chrome__browser_batch"
+input = { actions = [{ name = "browser_batch", input = { actions = [] } }] }

@@ -1,0 +1,10 @@
+{
+  "id": 17,
+  "jsonrpc": "2.0",
+  "method": "taskling.rollback",
+  "params": {
+    "name": "fix-tests",
+    "to": 1,
+    "version": 3
+  }
+}

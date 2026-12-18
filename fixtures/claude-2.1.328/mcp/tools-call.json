@@ -1,0 +1,15 @@
+{
+  "method": "tools/call",
+  "params": {
+    "name": "checkpoint",
+    "arguments": {
+      "summary": "probe"
+    },
+    "_meta": {
+      "claudecode/toolUseId": "toolu_01HNP2JTzjkv82o6hwVUDf5Q",
+      "progressToken": 2
+    }
+  },
+  "jsonrpc": "2.0",
+  "id": 2
+}

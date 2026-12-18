@@ -1,0 +1,29 @@
+{
+  "cwd": "/work",
+  "duration_ms": 170,
+  "effort": {
+    "level": "medium"
+  },
+  "hook_event_name": "PostToolUse",
+  "model": "claude-haiku-5-5",
+  "permission_mode": "auto",
+  "prompt_id": "906b9344-f11f-40c9-bb80-7cdcb7d5d0ec",
+  "session_id": "00000000-0000-4000-8000-000000000001",
+  "tool_input": {
+    "command": "sleep 25; echo slept",
+    "description": "Sleep 25 seconds then echo slept",
+    "run_in_background": true
+  },
+  "tool_name": "Bash",
+  "tool_response": {
+    "backgroundOutputPath": "/tmp/claude/tasks/blc3egmva.output",
+    "backgroundTaskId": "blc3egmva",
+    "interrupted": false,
+    "isImage": false,
+    "noOutputExpected": false,
+    "stderr": "",
+    "stdout": ""
+  },
+  "tool_use_id": "toolu_01JDdVj6NTASc4bhTXuAhkr7",
+  "transcript_path": "/Users/me/.claude/projects/-work/00000000-0000-4000-8000-000000000001.jsonl"
+}

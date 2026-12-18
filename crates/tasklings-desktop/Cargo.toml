@@ -1,0 +1,22 @@
+[package]
+name = "tasklings-desktop"
+description = "The Tasklings desktop shell: a window onto the daemon's web client"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+anyhow.workspace = true
+tauri.workspace = true
+tauri-plugin-notification.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true
+
+[build-dependencies]
+tauri-build.workspace = true
+
+[lints]
+workspace = true

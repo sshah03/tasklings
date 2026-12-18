@@ -1,0 +1,72 @@
+Bash {"command":"brew install node 2>&1 | tail -n 5; command -v node"}
+  ask: `brew install*` changes software for the whole Mac, not just this run
+
+Bash {"command":"sudo rm -rf /usr/local/lib/node_modules"}
+  ask: `sudo` runs as the Mac's administrator
+
+Bash {"command":"sudo -u root brew upgrade"}
+  ask: `brew upgrade*` changes software for the whole Mac, not just this run
+
+Bash {"command":"npm install --save-dev vitest -g"}
+  ask: `npm install -g*` changes software for the whole Mac, not just this run
+
+Bash {"command":"npm i --global typescript"}
+  ask: `npm i --global*` changes software for the whole Mac, not just this run
+
+Bash {"command":"python3 -m pip install requests"}
+  ask: this may be `pip install*`
+
+Bash {"command":"pip install -r requirements.txt"}
+  ask: `pip install*` changes software for the whole Mac, not just this run
+
+Bash {"command":"cargo install ripgrep"}
+  ask: `cargo install*` changes software for the whole Mac, not just this run
+
+Bash {"command":"env HOMEBREW_NO_AUTO_UPDATE=1 brew install jq"}
+  ask: `brew install*` changes software for the whole Mac, not just this run
+
+Bash {"command":"npm add -g typescript"}
+  ask: `npm add -g*` changes software for the whole Mac, not just this run
+
+Bash {"command":"npm install x --location=global"}
+  ask: `npm install --location=global*` changes software for the whole Mac, not just this run
+
+Bash {"command":"pnpm i -g x"}
+  ask: `pnpm i -g*` changes software for the whole Mac, not just this run
+
+Bash {"command":"pyenv install 3.12"}
+  ask: `pyenv install*` changes software for the whole Mac, not just this run
+
+Bash {"command":"conda install numpy"}
+  ask: `conda install*` changes software for the whole Mac, not just this run
+
+Bash {"command":"pip3.12 install requests"}
+  ask: `pip3.12 install` changes software for the whole Mac, not just this run
+
+Bash {"command":"xcode-select --install"}
+  ask: `xcode-select --install*` changes software for the whole Mac, not just this run
+
+Bash {"command":"mise use --global node@22"}
+  ask: `mise use --global*` changes software for the whole Mac, not just this run
+
+Bash {"command":"uv pip install -r requirements.txt"}
+  ask: this may be `pip install*`
+
+Bash {"command":"npm install"}
+  pass
+
+Bash {"command":"npm install --save-dev vitest"}
+  pass
+
+Bash {"command":"brew --prefix && brew list --versions node"}
+  pass
+
+Bash {"command":"cargo build --release"}
+  pass
+
+Bash {"command":"brew bundle check"}
+  ask: `brew bundle*` changes software for the whole Mac, not just this run
+
+Bash {"command":"brew services list"}
+  pass
+

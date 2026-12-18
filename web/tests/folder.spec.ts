@@ -1,0 +1,136 @@
+// A taskling that works in a folder, in a real browser: started from its
+// page with a folder instead of a repository, its card shows the agent's
+// reply and the files in the run's own folder, Done finishes it, and
+// removing the run leaves the user's files. The agent is played by the test:
+// it writes in the run's folder and its hooks' lines go in the trace.
+import { expect, test } from "@playwright/test";
+import { execFileSync } from "node:child_process";
+import { appendFileSync, chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+const BIN = join(import.meta.dirname, "../../target/debug/tasklings");
+const SPEC = join(import.meta.dirname, "../../crates/tasklings-core/tests/compile/greenlight/in/taskling.toml");
+// Outside any git repository, like a folder of notes.
+const home = realpathSync(mkdtempSync(join(tmpdir(), "tl-folder-")));
+const walks = join(home, "Walks");
+const env = {
+  ...process.env,
+  HOME: home,
+  TASKLINGS_HOME: join(home, ".tasklings"),
+  CODEX_HOME: join(home, ".codex"),
+  CLAUDE_CONFIG_DIR: join(home, ".claude"),
+  TASKLINGS_CLAUDE_BIN: join(home, "stub"),
+};
+
+function tasklings(...args: string[]): string {
+  return execFileSync(BIN, args, { env, encoding: "utf8" });
+}
+
+/** Hook lines for the run's session, as Claude Code's hooks write them. */
+function traced(session: string, events: object[]): void {
+  const lines = events.map((event, i) => JSON.stringify({ v: 1, ts_ms: Date.now() + i, event: { session_id: session, ...event } }) + "\n");
+  appendFileSync(join(env.TASKLINGS_HOME, "traces", `${session}.jsonl`), lines.join(""));
+}
+
+test.beforeAll(() => {
+  writeFileSync(join(home, "stub"), "#!/bin/sh\nexec cat\n");
+  chmodSync(join(home, "stub"), 0o755);
+  mkdirSync(join(env.TASKLINGS_HOME, "tasklings/walk"), { recursive: true });
+  const spec = readFileSync(SPEC, "utf8").replace('name = "greenlight"', 'name = "walk"').replace("format = 1\n", 'format = 1\nplace = "folder"\n');
+  writeFileSync(join(env.TASKLINGS_HOME, "tasklings/walk/taskling.toml"), spec);
+  mkdirSync(walks);
+  writeFileSync(join(walks, "notes.md"), "mine\n");
+});
+
+test.afterAll(() => {
+  tasklings("stop");
+  try {
+    execFileSync("tmux", ["-S", join(env.TASKLINGS_HOME, "tmux.sock"), "kill-server"]);
+  } catch {
+    // no server left
+  }
+});
+
+test("a folder run shows what it wrote and said, and leaves the user's files", async ({ page }) => {
+  tasklings("rpc", "daemon.status");
+  const { port, token } = JSON.parse(readFileSync(join(env.TASKLINGS_HOME, "daemon.json"), "utf8"));
+  await page.goto(`http://127.0.0.1:${port}/#t=${token}`);
+
+  await page.locator('.session.taskling[data-name="walk"]').click();
+  // Nothing about publishing.
+  await expect(page.locator(".facts")).toContainText("A new folder each run");
+  await expect(page.locator(".facts")).not.toContainText("Publishes");
+  // On its own: a schedule in a folder Claude Code trusts; no CI, no branch.
+  await page.locator("#automate").click();
+  await expect(page.locator("#plan-folder")).toBeVisible();
+  await expect(page.getByText("Claude Code must already trust it")).toBeVisible();
+  await expect(page.locator('input[data-on="ci"]')).toHaveCount(0);
+  await expect(page.locator('input[data-on="once"]')).toBeVisible();
+  await expect(page.locator("#plan-repo")).toHaveCount(0);
+  await expect(page.locator("#plan-base")).toHaveCount(0);
+  await expect(page.getByText("the run ends when it finishes")).toBeVisible();
+  await page.getByRole("button", { name: "Cancel" }).click();
+
+  // A folder, not a repository and branch.
+  await page.locator("#run").click();
+  await expect(page.locator("#run-repo")).toHaveCount(0);
+  await expect(page.locator("#run-base")).toHaveCount(0);
+  await page.locator("#run-folder").fill(walks);
+  await page.locator("#run-note").fill("I'm free after 3 today.");
+  await page.locator("#start-run").click();
+  await expect(page.locator(".bar h1")).toHaveText("walk");
+  await expect(page.locator(".bar .meta")).toHaveText(/^walk-20\d\d-/);
+  await expect(page.locator("#terminal")).toBeVisible();
+  const [run] = JSON.parse(tasklings("rpc", "run.list")).runs;
+  expect(run.folder.folder).toBe(walks);
+  // The note goes with the run, after the recipe in its prompt.
+  expect(run.note).toBe("I'm free after 3 today.");
+
+  // The agent writes its note and replies: the card shows both.
+  writeFileSync(join(run.folder.output, "walk.md"), "# Walk\n\n- Leave at **4:00 pm**.\n- <b>Dry</b>\n");
+  traced(run.session, [
+    { hook_event_name: "UserPromptSubmit", prompt_id: "p1", prompt: "Run walk" },
+    { hook_event_name: "Stop", prompt_id: "p1", last_assistant_message: "Leave at 4:00 pm. No backup today.\n\n**File:** `walk.md`\n\n| Hour | Rain |\n|---|---:|\n| 4 pm | `0%` |\n| 5 pm |\n\n```\n# not a heading\n```\n\n[back in](" + `http://127.0.0.1:${new URL(page.url()).port}/x` + ") [" + "[".repeat(50000) },
+  ]);
+  const card = page.locator("#result");
+  // Markdown reads as it's meant: marks become elements, never HTML.
+  await expect(card.locator(".prose p").first()).toHaveText("Leave at 4:00 pm. No backup today.");
+  await expect(card.locator(".prose p").nth(1)).toHaveText("File: walk.md");
+  await expect(card.locator(".prose pre")).toHaveText("# not a heading");
+  // A table is a table, its short row padded.
+  await expect(card.locator(".prose th")).toHaveText(["Hour", "Rain"]);
+  await expect(card.locator(".prose td")).toHaveText(["4 pm", "0%", "5 pm", ""]);
+  await expect(card.locator(".prose td code")).toHaveText("0%");
+  await expect(card.locator(".prose th.r")).toHaveText("Rain");
+  await expect(card.locator(".prose h4")).toHaveCount(0);
+  // A link back into the app stays text.
+  await expect(card.locator(".prose a")).toHaveCount(0);
+  await expect(card.locator(".prose strong")).toHaveText("File:");
+  await expect(card.locator(".prose p code")).toHaveText("walk.md");
+  await expect(card.locator(".files li")).toHaveText(["walk.md"]);
+  // The whole path is one click away.
+  await card.locator(".where summary").click();
+  await expect(card.locator(".where p")).toHaveText(run.folder.output);
+  // A file opens in place of the reply, and goes back to it.
+  await card.getByRole("button", { name: "walk.md" }).click();
+  await expect(card.locator(".file h4")).toHaveText("Walk");
+  await expect(card.locator(".file li")).toHaveText(["Leave at 4:00 pm.", "<b>Dry</b>"]);
+  await expect(card.locator(".file b")).toHaveCount(0);
+  await card.getByRole("button", { name: "Its reply" }).click();
+  await expect(card.locator(".prose p").first()).toHaveText("Leave at 4:00 pm. No backup today.");
+
+  // Done finishes it; removing it keeps every file.
+  await page.locator("#done-run").click();
+  await page.locator("#done-yes").click();
+  await expect(page.locator("#notice")).toContainText(`What it wrote stays in ${run.folder.output}`);
+  await expect(card.locator(".prose p").first()).toHaveText("Leave at 4:00 pm. No backup today.");
+  await page.locator("#remove-run").click();
+  expect(JSON.parse(tasklings("rpc", "run.list")).runs).toEqual([]);
+  expect(readFileSync(join(walks, "notes.md"), "utf8")).toBe("mine\n");
+  expect(existsSync(join(run.folder.output, "walk.md"))).toBe(true);
+
+  // Its page counts it as done, not unpublished.
+  await page.locator('.session.taskling[data-name="walk"]').click();
+  await expect(page.locator(".facts")).toContainText("1 of 1 done");
+});

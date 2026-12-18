@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Tasklings</title>
+<style>
+  :root { --win: #FAFDFE; --text: #1B2021; --text-2: #505758; --bad: #C2352B; --line: #CBD2D4; --accent-bg: #197587; color-scheme: light dark; }
+  @media (prefers-color-scheme: dark) { :root { --win: #171B1C; --text: #E8ECED; --text-2: #B6BCBD; --bad: #F0675B; --line: #3B4243; --accent-bg: #247C8F; } }
+  html, body { height: 100%; margin: 0; }
+  body { background: var(--win); color: var(--text); font: 13px system-ui, -apple-system, sans-serif; display: grid; place-items: center; }
+  main { display: grid; gap: 12px; justify-items: center; max-width: 36em; }
+  p { margin: 0; color: var(--text-2); text-align: center; line-height: 1.5; white-space: pre-wrap; }
+  p.bad { color: var(--bad); }
+  button { font: inherit; color: #fff; background: var(--accent-bg); border: 0; border-radius: 6px; padding: 6px 14px; cursor: pointer; }
+  button[hidden] { display: none; }
+  /* The window has no title bar of its own: this strip moves it. */
+  .drag { position: fixed; top: 0; left: 0; right: 0; height: 40px; }
+</style>
+</head>
+<body>
+<div class="drag" data-tauri-drag-region></div>
+<!-- Shown while the shell finds or starts the daemon. When that fails, the
+     shell comes back here with the reason in the fragment. -->
+<main>
+  <p id="status">Starting Tasklings…</p>
+  <button id="again" type="button" hidden>Try again</button>
+</main>
+<script>
+  // The reason, if the shell sent one; a malformed escape mustn't stop
+  // the page wiring up Try again.
+  let why = location.hash.slice(1);
+  try { why = decodeURIComponent(why); } catch { /* shown as sent */ }
+  const status = document.getElementById("status");
+  const again = document.getElementById("again");
+  if (why) {
+    status.textContent = why;
+    status.className = "bad";
+    again.hidden = false;
+  }
+  again.addEventListener("click", () => {
+    status.textContent = "Starting Tasklings…";
+    status.className = "";
+    again.hidden = true;
+    window.__TAURI__.core.invoke("reconnect");
+  });
+</script>
+</body>
+</html>

@@ -1,0 +1,98 @@
+{
+  "jsonrpc": "2.0",
+  "method": "hatch",
+  "params": {
+    "allowed": null,
+    "answers": null,
+    "browser": {
+      "acted": false,
+      "sites": [],
+      "used": false
+    },
+    "changes": null,
+    "describe": "Land fixes my way",
+    "draft": {
+      "assumed": [
+        "Tests run with unittest."
+      ],
+      "checkpoints": [
+        {
+          "before": [
+            "git push*"
+          ],
+          "show": "diff"
+        }
+      ],
+      "description": "Fix failing tests and land the fix on a branch.",
+      "done_when": "Tests pass on a fix/ branch.",
+      "inputs": [
+        {
+          "default": "total-quantity",
+          "name": "topic"
+        }
+      ],
+      "left_out": [
+        {
+          "turns": [
+            1
+          ],
+          "why": "exploration"
+        }
+      ],
+      "name": "fix-tests",
+      "never": {
+        "commands": [],
+        "paths": []
+      },
+      "publish": null,
+      "rules": [
+        {
+          "text": "Never commit to main.",
+          "turn": 2
+        }
+      ],
+      "steps": [
+        {
+          "text": "Run the tests",
+          "turns": [
+            1
+          ]
+        }
+      ]
+    },
+    "error": null,
+    "final": null,
+    "from": 1,
+    "gh_writes": null,
+    "id": "9b1c0d2e-3f4a-4b5c-8d6e-7f8091a2b3c4",
+    "installed": null,
+    "mode": null,
+    "place": "repo",
+    "questions": {
+      "not_asked": [
+        "Commit messages stay short (not asked)."
+      ],
+      "questions": [
+        {
+          "options": [
+            {
+              "detail": "Shows the diff and waits.",
+              "label": "Ask me first"
+            },
+            {
+              "detail": "Pushing stays with you.",
+              "label": "Never push"
+            }
+          ],
+          "recommended": null,
+          "text": "Before it pushes?",
+          "topic": "gates"
+        }
+      ]
+    },
+    "running": null,
+    "session": "46a00a0e-8786-4cd6-bebc-1a6aa8b07ba5",
+    "stage": "interview",
+    "to": 2
+  }
+}

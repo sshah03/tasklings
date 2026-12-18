@@ -1,0 +1,42 @@
+$ check() { python3 -m unittest "$1"; }
+  check tests.test_mathx
+  check tests.test_other
+  pass
+
+$ ship() { git push origin HEAD; }
+  ship
+  deny: Tasklings pushes and opens the pull request itself, after the user approves: commit your work, then call the checkpoint tool
+
+$ f() { git push --force origin main; }
+  deny: Tasklings pushes and opens the pull request itself, after the user approves: commit your work, then call the checkpoint tool
+
+$ function publish { git push -u origin fix/x; }; publish
+  deny: Tasklings pushes and opens the pull request itself, after the user approves: commit your work, then call the checkpoint tool
+
+$ git() { command git push --force "$@"; }; git status
+  deny: Tasklings pushes and opens the pull request itself, after the user approves: commit your work, then call the checkpoint tool
+
+$ run() { "$@"; }; run git push origin HEAD
+  ask: this may be `git push*`
+
+$ f() { $CMD; }; f
+  ask: this may be `git push*`
+
+$ f() {git push origin HEAD}; f
+  ask: can't check this command (a `{` or `}` touching a word (zsh reads it as a group))
+
+$ f(){kubectl delete namespace prod;}; f
+  ask: can't check this command (a `{` or `}` touching a word (zsh reads it as a group))
+
+$ k() { kubectl "$@"; }; k delete namespace prod
+  ask: this may be `kubectl delete namespace*`
+
+$ function f g { kubectl delete namespace prod; }; g
+  ask: can't check this command (`function` is outside the subset)
+
+$ w() { echo x > prod.yml; }; cd config; w
+  ask: can't check this command (a function defined in a command that changes directory)
+
+$ f(); echo done
+  ask: can't check this command (a function with no body)
+

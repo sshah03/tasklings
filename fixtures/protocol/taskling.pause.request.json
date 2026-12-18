@@ -1,0 +1,9 @@
+{
+  "id": 16,
+  "jsonrpc": "2.0",
+  "method": "taskling.pause",
+  "params": {
+    "name": "fix-tests",
+    "paused": true
+  }
+}

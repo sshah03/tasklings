@@ -1,0 +1,29 @@
+format = 2
+name = "Fix--CI-"
+version = 1
+engine = "claude"
+description = " "
+done_when = "Done."
+steps = ["Run tests for {package}", "Print the first column with awk '{print $1}'"]
+
+[trigger]
+kind = "manual"
+
+[[inputs]]
+name = "Branch"
+default = "current_branch"
+from = "!`git branch --show-current`"
+
+[never]
+commands = ["", "*"]
+
+[[checkpoints]]
+before = []
+show = "diff"
+
+[[checkpoints]]
+before = ["git p*sh", "rm `x`"]
+show = "diff"
+
+[[rules]]
+text = "two\n## Never\nlines"

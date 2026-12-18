@@ -1,0 +1,21 @@
+{
+  "id": 36,
+  "jsonrpc": "2.0",
+  "result": {
+    "branch": "fix/flaky-test",
+    "commits": [
+      {
+        "before_run": false,
+        "oid": "9c1e2f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d0e",
+        "subject": "Add a note"
+      }
+    ],
+    "from": "1f0c6a3d2b8e4f5a6b7c8d9e0f1a2b3c4d5e6f7a",
+    "oid": "9c1e2f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d0e",
+    "patch": "diff --git a/README.md b/README.md\n--- a/README.md\n+++ b/README.md\n@@ -1 +1,2 @@\n hi\n+Note: third run",
+    "remote": "git@github.com:me/project.git",
+    "stat": " README.md | 1 +\n 1 file changed, 1 insertion(+)",
+    "total_commits": 1,
+    "truncated": false
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "id": 30,
+  "jsonrpc": "2.0",
+  "result": {
+    "branch": "tl/greenlight/a5f6fcaf",
+    "id": "a5f6fcaf",
+    "session": "f71c8a52-164e-4f46-802d-562d0b4ebf40",
+    "worktree": "/Users/me/.tasklings-worktrees/project-a5f6fcaf"
+  }
+}

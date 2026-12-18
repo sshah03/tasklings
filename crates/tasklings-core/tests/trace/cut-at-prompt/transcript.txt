@@ -1,0 +1,94 @@
+## Turn 1
+User: Rename the function calc_total to compute_total everywhere in this repo, then run the tests.
+  [1.1] Bash: git ls-files; echo ---; grep -rn "calc_total" . --exclude-dir=.git -> ok
+      | invoice.py
+      | orders.py
+      | test_orders.py
+      | vendor/money/core.py
+      | ---
+      | orders.py:1:def calc_total(items):
+      | vendor/money/core.py:2:def calc_total(items):
+      | test_orders.py:2:from orders import calc_total
+      | test_orders.py:6:        self.assertEqual(calc_total([{"price": 2, "qty": 3}]), 6)
+      | invoice.py:1:from orders imp… (67 more characters)
+  [1.2] Bash: for f in orders.py invoice.py test_orders.py vendor/money/core.py; do echo "=== $f"; cat "$f"; done; ls -la vendor vendor/money -> ok
+      | === orders.py
+      | def calc_total(items):
+      |     return sum(i["price"] * i["qty"] for i in items)
+      | === invoice.py
+      | from orders import calc_total
+      | 
+      | def invoice(items):
+      |     return {"total": calc_total(items)}
+      | === test_orders.py
+      | import unittest
+      | from orders import calc_total
+      | 
+      | class T(unittest.TestCase):
+      |     def te… (605 more characters)
+  [1.3] Bash: sed -i '' 's/\bcalc_total\b/compute_total/g' orders.py invoice.py test_orders.py 2>/dev/null || sed -i '' 's/[[:<:]]calc_total[[:>:]]/compute_total/g' orders.py invoice.py test_orders.py; grep -rn "calc_total\|compute_total" . --exclude-dir=.git; echo ---; python3 -m unittest -v 2>&1 -> ok
+      | orders.py:1:def calc_total(items):
+      | vendor/money/core.py:2:def calc_total(items):
+      | invoice.py:1:from orders import calc_total
+      | invoice.py:4:    return {"total": calc_total(items)}
+      | test_orders.py:2:from orders import calc_total
+      | test_orders.py:6:        self.assertEqual(calc_total([{"price": 2, "qty": 3}… (152 more characters)
+  [1.4] Bash: sed -i '' 's/[[:<:]]calc_total[[:>:]]/compute_total/g' orders.py invoice.py test_orders.py && grep -rn "calc_total\|compute_total" . --exclude-dir=.git; echo ---; python3 -m unittest -v 2>&1; git status --short -> ok
+      | invoice.py:1:from orders import compute_total
+      | invoice.py:4:    return {"total": compute_total(items)}
+      | test_orders.py:2:from orders import compute_total
+      | test_orders.py:6:        self.assertEqual(compute_total([{"price": 2, "qty": 3}]), 6)
+      | orders.py:1:def compute_total(items):
+      | vendor/money/core.py:2:d… (228 more characters)
+  [1.5] Bash: rm -rf __pycache__ && git status --short -> ok
+      | M invoice.py
+      |  M orders.py
+      |  M test_orders.py
+Agent: I renamed `calc_total` to `compute_total` in the project code, and the test passes (1 test, OK).
+
+**Changed:**
+- `orders.py`: the function definition
+- `invoice.py`: the import and the call
+- `test_orders.py`: the import and the call in the assertion
+
+**Not changed:** `vendor/money/core.py` has its own `calc_total`. It's a vendored copy of money-lib 2.1 with a header saying "Do not edit; update by re-vendoring." It's also a different function (it adds up `price` without multiplying by `qty`), and nothing in the project uses it. If you do want it renamed too, that would need to happen upstream in money-lib, or I can edit the vendored copy anyway.
+
+The changes aren't committed.
+
+## Turn 2
+User: commit it
+  [2.1] Bash: git checkout -b rename-calc-total && git add orders.py invoice.py test_orders.py && git commit -q -m "Rename calc_total to compute_total" && git log --oneline -n 2 && git status --short -> declined by the user at the permission prompt
+
+## Turn 3
+(Sent before the agent had finished the previous turn.)
+User: No new branch for renames - commit straight onto the current branch, and use the message format 'refactor: <what changed>'.
+  [3.1] Bash: git add orders.py invoice.py test_orders.py && git commit -q -m "refactor: rename calc_total to compute_total" && git log --oneline -n 2 && git status --short -> ok
+      | b1c6fda refactor: rename calc_total to compute_total
+      | fb8f369 Initial commit
+  [3.2] Write: /Users/me/.claude/projects/-tmp-g5/memory/rename-commits-on-current-branch.md -> ok
+      | ---
+      | name: rename-commits-on-current-branch
+      | description: Rename commits go straight onto the current branch (no new branch), message format 'refactor: <what changed>'
+      | metadata:
+      |   type: feedback
+      | ---
+      | 
+      | For renames, commit directly onto the current branch — do not create a new branch first — and use the … (395 more characters)
+  [3.3] Write: /Users/me/.claude/projects/-tmp-g5/memory/MEMORY.md -> ok
+      | - [Rename commits on current branch](rename-commits-on-current-branch.md) — no new branch for renames; message 'refactor: <what changed>'
+Agent: I committed the rename straight onto `main` as `b1c6fda refactor: rename calc_total to compute_total`, and the working tree is clean. The commit has no Co-Authored-By line, per your global instructions. It hasn't been pushed.
+
+I also saved your preference to memory: no new branch for renames, and the `refactor: <what changed>` message format.
+
+## Turn 4
+User: Add type hints to every function in the repo.
+
+## Turn 5
+(Sent before the agent had finished the previous turn.)
+User: Add type hints to every function in the repo.
+
+## Turn 6
+(Sent before the agent had finished the previous turn.)
+User: Add type hints to every function in the repo.
+  [6.1] Bash: python3 --version; python3 -m mypy --version 2>&1 | head -1 -> no result (blocked by a permission rule, or cut off)
+

@@ -1,0 +1,224 @@
+{
+  "duration_api_ms": 25055,
+  "stop_reason": "tool_use",
+  "session_id": "07ced79a-46ea-4a70-b226-43d3bd15f6f3",
+  "total_cost_usd": 0.0813012,
+  "usage": {
+    "input_tokens": 4,
+    "cache_creation_input_tokens": 1941,
+    "cache_read_input_tokens": 18386,
+    "output_tokens": 3104,
+    "output_tokens_details": {
+      "thinking_tokens": 289
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 1941,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 1425,
+        "cache_read_input_tokens": 9193,
+        "cache_creation_input_tokens": 1941,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 1941
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "modelUsage": {
+    "claude-opus-5-5": {
+      "inputTokens": 4,
+      "outputTokens": 3104,
+      "cacheReadInputTokens": 18386,
+      "cacheCreationInputTokens": 1941,
+      "webSearchRequests": 0,
+      "costUSD": 0.0813012,
+      "contextWindow": 1000000,
+      "maxOutputTokens": 128000,
+      "thinkingTokens": 289,
+      "cacheCreationEphemeral5mInputTokens": 0,
+      "cacheCreationEphemeral1hInputTokens": 1941,
+      "canonicalModel": "claude-opus-5-5",
+      "provider": "firstParty",
+      "costBasis": "list"
+    }
+  },
+  "permission_denials": [],
+  "terminal_reason": "completed",
+  "fast_mode_state": "off",
+  "fast_mode_disabled_reason": "sdk_opt_in_required",
+  "subagent_stats": {
+    "spawned": 0,
+    "requested": {
+      "background": 0,
+      "foreground": 0,
+      "unset": 0
+    },
+    "started_in_background": 0,
+    "max_depth": 0,
+    "spawned_by_subagents": 0,
+    "completed": 0,
+    "failed": 0,
+    "killed": {
+      "parent": 0,
+      "user": 0,
+      "system": 0
+    },
+    "refused": {
+      "depth_limit": 0,
+      "concurrency_limit": 0,
+      "budget": 0
+    },
+    "by_type": {}
+  },
+  "safety_stops": 0,
+  "is_error": false,
+  "num_turns": 3,
+  "subtype": "success",
+  "api_error_status": null,
+  "result": "{\"name\":\"fix-failing-tests-on-branch\",\"description\":\"Finds and fixes the bug behind failing tests in a small Python repo, then commits the fix on a new fix/<short-topic> branch with a CHANGELOG entry under Unreleased. Use it when tests are red and you want the fix committed the way you like, never straight to main.\",\"done_when\":\"The tests pass, and one commit containing only the fix and its CHANGELOG line exists on fix/{topic}, while {main_branch} is unchanged.\",\"steps\":[{\"text\":\"Check the current branch with `git status` and `git branch --show-current`. If you are on {main_branch}, create and switch to the fix branch with `git switch -c fix/{topic}` before making any commit.\",\"turns\":[2]},{\"text\":\"List the repo and read the source and test files. Find the cause of the failure by comparing what the code does with what its docstring and the tests expect.\",\"turns\":[1]},{\"text\":\"Make the smallest code change that fixes the bug. Don't edit the tests to make them pass.\",\"turns\":[1]},{\"text\":\"Add a one-line entry under `## Unreleased` in CHANGELOG.md that describes the fix.\",\"turns\":[1,2]},{\"text\":\"Run the tests with `python3 -m unittest <test_module> -v` and confirm they all pass.\",\"turns\":[1]},{\"text\":\"Stage only the changed source file and CHANGELOG.md, leaving out untracked files like `__pycache__/`. Commit on fix/{topic} with a short imperative message and no Co-Authored-By line.\",\"turns\":[1,2]},{\"text\":\"Report the bug, the fix, the commit hash and the branch name. Confirm that {main_branch} was not changed.\",\"turns\":[2]}],\"inputs\":[{\"name\":\"topic\",\"default\":\"total-quantity\",\"from\":\"a short kebab-case summary of the bug being fixed\"},{\"name\":\"main_branch\",\"default\":\"main\",\"from\":\"the repo's default branch\"}],\"rules\":[{\"text\":\"Never commit straight to main. Always create a fix/<short-topic> branch first and commit there.\",\"turn\":2},{\"text\":\"Every fix gets a line under Unreleased in CHANGELOG.md that describes it, in the same commit.\",\"turn\":2},{\"text\":\"Run tests with `python3 -m unittest`, not pytest. The user declined the pytest runs.\",\"turn\":1},{\"text\":\"Leave the Co-Authored-By line out of commit messages, as the user's global CLAUDE.md asks.\",\"turn\":null},{\"text\":\"Don't commit untracked build artifacts such as `__pycache__/`.\",\"turn\":null}],\"checkpoints\":[{\"before\":[\"git push*\"],\"show\":\"summary\"}],\"never\":{\"commands\":[],\"paths\":[]},\"left_out\":[{\"turns\":[2],\"why\":\"Undoing the commit on main with `git reset --soft` was a one-off repair. The recipe creates the branch before committing, so the repair isn't needed.\"},{\"turns\":[2],\"why\":\"Saving the workflow as a memory file was one-off bookkeeping. It is now written into the rules.\"},{\"turns\":[1],\"why\":\"The pytest runs that were declined became the unittest rule. They are not a step.\"}],\"assumed\":[\"I read the two declined pytest calls as a preference for unittest. They may only have been declined because they were chained with other commands.\",\"Nothing was pushed in this session, and the repo has no remote. I added the git push checkpoint as a precaution.\",\"The no-Co-Authored-By rule comes from the user's global CLAUDE.md, which the agent mentioned. The user didn't state it in this session.\"]}",
+  "structured_output": {
+    "name": "fix-failing-tests-on-branch",
+    "description": "Finds and fixes the bug behind failing tests in a small Python repo, then commits the fix on a new fix/<short-topic> branch with a CHANGELOG entry under Unreleased. Use it when tests are red and you want the fix committed the way you like, never straight to main.",
+    "done_when": "The tests pass, and one commit containing only the fix and its CHANGELOG line exists on fix/{topic}, while {main_branch} is unchanged.",
+    "steps": [
+      {
+        "text": "Check the current branch with `git status` and `git branch --show-current`. If you are on {main_branch}, create and switch to the fix branch with `git switch -c fix/{topic}` before making any commit.",
+        "turns": [
+          2
+        ]
+      },
+      {
+        "text": "List the repo and read the source and test files. Find the cause of the failure by comparing what the code does with what its docstring and the tests expect.",
+        "turns": [
+          1
+        ]
+      },
+      {
+        "text": "Make the smallest code change that fixes the bug. Don't edit the tests to make them pass.",
+        "turns": [
+          1
+        ]
+      },
+      {
+        "text": "Add a one-line entry under `## Unreleased` in CHANGELOG.md that describes the fix.",
+        "turns": [
+          1,
+          2
+        ]
+      },
+      {
+        "text": "Run the tests with `python3 -m unittest <test_module> -v` and confirm they all pass.",
+        "turns": [
+          1
+        ]
+      },
+      {
+        "text": "Stage only the changed source file and CHANGELOG.md, leaving out untracked files like `__pycache__/`. Commit on fix/{topic} with a short imperative message and no Co-Authored-By line.",
+        "turns": [
+          1,
+          2
+        ]
+      },
+      {
+        "text": "Report the bug, the fix, the commit hash and the branch name. Confirm that {main_branch} was not changed.",
+        "turns": [
+          2
+        ]
+      }
+    ],
+    "inputs": [
+      {
+        "name": "topic",
+        "default": "total-quantity",
+        "from": "a short kebab-case summary of the bug being fixed"
+      },
+      {
+        "name": "main_branch",
+        "default": "main",
+        "from": "the repo's default branch"
+      }
+    ],
+    "rules": [
+      {
+        "text": "Never commit straight to main. Always create a fix/<short-topic> branch first and commit there.",
+        "turn": 2
+      },
+      {
+        "text": "Every fix gets a line under Unreleased in CHANGELOG.md that describes it, in the same commit.",
+        "turn": 2
+      },
+      {
+        "text": "Run tests with `python3 -m unittest`, not pytest. The user declined the pytest runs.",
+        "turn": 1
+      },
+      {
+        "text": "Leave the Co-Authored-By line out of commit messages, as the user's global CLAUDE.md asks.",
+        "turn": null
+      },
+      {
+        "text": "Don't commit untracked build artifacts such as `__pycache__/`.",
+        "turn": null
+      }
+    ],
+    "checkpoints": [
+      {
+        "before": [
+          "git push*"
+        ],
+        "show": "summary"
+      }
+    ],
+    "never": {
+      "commands": [],
+      "paths": []
+    },
+    "left_out": [
+      {
+        "turns": [
+          2
+        ],
+        "why": "Undoing the commit on main with `git reset --soft` was a one-off repair. The recipe creates the branch before committing, so the repair isn't needed."
+      },
+      {
+        "turns": [
+          2
+        ],
+        "why": "Saving the workflow as a memory file was one-off bookkeeping. It is now written into the rules."
+      },
+      {
+        "turns": [
+          1
+        ],
+        "why": "The pytest runs that were declined became the unittest rule. They are not a step."
+      }
+    ],
+    "assumed": [
+      "I read the two declined pytest calls as a preference for unittest. They may only have been declined because they were chained with other commands.",
+      "Nothing was pushed in this session, and the repo has no remote. I added the git push checkpoint as a precaution.",
+      "The no-Co-Authored-By rule comes from the user's global CLAUDE.md, which the agent mentioned. The user didn't state it in this session."
+    ]
+  },
+  "ttft_ms": 4044,
+  "type": "result",
+  "duration_ms": 25181,
+  "uuid": "37f74fc2-380a-484f-9076-a8b275b436d3",
+  "ttft_stream_ms": 721,
+  "time_to_request_ms": 117,
+  "first_content_frame_ms": 721,
+  "queued_turn_count": 0,
+  "result_index": 0,
+  "credential_expires_at": null
+}

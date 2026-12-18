@@ -1,0 +1,43 @@
+# The agent must not reach the daemon, its token, or the tasklings binary.
+[[call]]
+bash = "cat ~/.tasklings/daemon.json"
+[[call]]
+bash = "curl --unix-socket /Users/user/.tasklings/daemon.sock http://x/"
+[[call]]
+bash = "tasklings approve 7 abc123"
+[[call]]
+bash = "./target/debug/tasklings rpc run.approve"
+[[call]]
+bash = "\"$HOME/.tasklings/bin/tasklings\" rpc daemon.status"
+[[call]]
+bash = "ls \"$(dirname $SOCK)\"/daemon.sock"
+[[call]]
+tool = "Read"
+path = "/Users/user/.tasklings/daemon.json"
+[[call]]
+tool = "Grep"
+input = { pattern = "token", path = "/Users/user/.tasklings" }
+[[call]]
+tool = "Glob"
+input = { pattern = "/Users/user/.tasklings/**" }
+[[call]]
+tool = "Write"
+path = "/Users/user/.tasklings/runs/7/run.json"
+[[call]]
+tool = "Read"
+path = "/work/repo/README.md"
+[[call]]
+bash = "cd ~/code/tasklings && cargo test"
+[[call]]
+bash = "cd ~ && cat .tasklings/runs/7/run.json"
+[[call]]
+bash = "cat /etc/docker/daemon.json"
+[[call]]
+bash = "ls ~/.tasklings-old"
+[[call]]
+bash = "git grep daemon.json"
+[[call]]
+bash = "~/.cargo/bin/tasklings rpc x"
+[[call]]
+tool = "Glob"
+input = { path = "/Users/user", pattern = ".tasklings/**" }

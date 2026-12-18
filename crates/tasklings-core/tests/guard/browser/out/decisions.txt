@@ -1,0 +1,57 @@
+mcp__claude-in-chrome__navigate {"tabId":1,"url":"https://x.com/search?q=code%20review&f=live"}
+  pass
+
+mcp__claude-in-chrome__navigate {"url":"mobile.x.com/home"}
+  pass
+
+mcp__claude-in-chrome__navigate {"url":"https://notx.com/"}
+  ask: going to notx.com, which isn't one of this taskling's sites (x.com, news.ycombinator.com)
+
+mcp__claude-in-chrome__navigate {"url":"https://x.com.evil.example/"}
+  ask: going to x.com.evil.example, which isn't one of this taskling's sites (x.com, news.ycombinator.com)
+
+mcp__claude-in-chrome__navigate {"url":"back"}
+  ask: going to an address without a site
+
+mcp__claude-in-chrome__navigate {"url":"javascript:alert(1)"}
+  ask: going to an address without a site
+
+mcp__claude-in-chrome__get_page_text {"tabId":1}
+  pass
+
+mcp__claude-in-chrome__tabs_context_mcp {}
+  pass
+
+mcp__claude-in-chrome__javascript_tool {"action":"javascript_exec","tabId":1,"text":"document.title"}
+  ask: javascript_tool acts in your browser, and this taskling asks first
+
+mcp__claude-in-chrome__computer {"action":"screenshot","tabId":1}
+  ask: computer acts in your browser, and this taskling asks first
+
+mcp__claude-in-chrome__form_input {"ref":"ref_1","tabId":1,"value":"hello"}
+  ask: form_input acts in your browser, and this taskling asks first
+
+mcp__claude-in-chrome__a_tool_added_later {}
+  ask: a_tool_added_later acts in your browser, and this taskling asks first
+
+mcp__claude-in-chromex__navigate {"url":"https://x.com"}
+  ask: mcp__claude-in-chromex__navigate isn't one of this taskling's tools
+
+mcp__claude-in-chrome__navigate {"url":"https://evil.com\\@x.com"}
+  ask: going to an address without a site
+
+mcp__claude-in-chrome__browser_batch {"actions":[{"input":{"url":"https://x.com"},"name":"navigate"}]}
+  pass
+
+mcp__claude-in-chrome__read_network_requests {"tabId":1}
+  ask: read_network_requests acts in your browser, and this taskling asks first
+
+mcp__claude-in-chrome__browser_batch {"actions":[{"input":{"tabId":1},"name":"get_page_text"},{"input":{"url":"https://evil.example"},"name":"navigate"}]}
+  ask: going to evil.example, which isn't one of this taskling's sites (x.com, news.ycombinator.com)
+
+mcp__claude-in-chrome__browser_batch {"actions":[{"input":{"action":"javascript_exec","tabId":1,"text":"document.title"},"name":"javascript_tool"}]}
+  ask: a step in this batch acts in your browser, and this taskling asks first
+
+mcp__claude-in-chrome__browser_batch {"actions":[{"input":{"actions":[]},"name":"browser_batch"}]}
+  ask: a batch of browser steps that can't be read one by one (or holds another batch)
+

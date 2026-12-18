@@ -1,0 +1,1 @@
+[{"bucket":"pass","name":"build (macos-latest)","state":"SUCCESS","workflow":"Unit and Integration Tests"},{"bucket":"fail","name":"build (windows-latest)","state":"FAILURE","workflow":"Unit and Integration Tests"},{"bucket":"pass","name":"build (ubuntu-latest)","state":"SUCCESS","workflow":"Unit and Integration Tests"}]

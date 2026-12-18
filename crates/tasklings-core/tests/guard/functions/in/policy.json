@@ -1,0 +1,1 @@
+{"home": "/Users/user/.tasklings", "user_home": "/Users/user", "root": "/work/repo", "never_commands": ["git push --force*", "kubectl delete namespace*"], "never_paths": ["config/prod.yml"], "ask_before": ["git push*"]}

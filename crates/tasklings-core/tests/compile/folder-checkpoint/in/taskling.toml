@@ -1,0 +1,35 @@
+# A folder recipe whose checkpoint deletes: a run is told the guard asks,
+# the skill is told to stop and wait.
+format = 1
+name = "clean-old-logs"
+version = 1
+engine = "claude"
+description = "Deletes .log files in the logs folder older than a number of days, after the user approves. Use it to clear old log files."
+done_when = "Every old .log file in the logs folder is deleted and the rest are untouched."
+steps = [
+    "List the files directly inside the logs folder last modified more than {days} days ago.",
+    "Delete the old .log files with `rm`, naming each one.",
+]
+assumed = []
+place = "folder"
+
+[trigger]
+kind = "manual"
+
+[[inputs]]
+name = "days"
+default = "14"
+
+[[rules]]
+text = "Only delete files whose names end in .log."
+
+[never]
+commands = []
+paths = []
+
+[[checkpoints]]
+before = ["rm *"]
+show = "summary"
+
+[tools]
+allow = []

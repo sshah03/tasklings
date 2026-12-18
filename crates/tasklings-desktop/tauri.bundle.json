@@ -1,0 +1,14 @@
+{
+  "build": {
+    "beforeBuildCommand": { "script": "sh bundle-cli.sh", "cwd": "." }
+  },
+  "bundle": {
+    "externalBin": ["binaries/tasklings"],
+    "resources": {
+      "../../web/index.html": "web/index.html",
+      "../../web/style.css": "web/style.css",
+      "../../web/dist/": "web/dist/",
+      "../../web/vendor/": "web/vendor/"
+    }
+  }
+}

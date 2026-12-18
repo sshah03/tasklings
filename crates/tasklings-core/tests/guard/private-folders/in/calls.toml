@@ -1,0 +1,59 @@
+# A search that reaches into folders macOS keeps private (Photos, iCloud
+# Drive, Documents…) asks: a real run grepped the whole home folder for a
+# name, and macOS asked the user, in Tasklings' name, for each folder.
+[[call]]
+tool = "Grep"
+input = { pattern = "code review tweets|find-code-review", path = "/Users/user", glob = "*.{md,json,yaml,yml}", head_limit = 20 }
+[[call]]
+tool = "Glob"
+input = { pattern = "/Users/user/**/*.md" }
+[[call]]
+tool = "Glob"
+input = { pattern = "**/*.md", path = "/Users/user/Library" }
+[[call]]
+tool = "Grep"
+input = { pattern = "x", path = "/Users" }
+[[call]]
+tool = "Grep"
+input = { pattern = "x", path = "/Volumes/Backup" }
+[[call]]
+tool = "Bash"
+input = { command = "find ~ -name '*.md' -mtime -1" }
+[[call]]
+tool = "Bash"
+input = { command = "rg -l 'code review' $HOME/Documents" }
+[[call]]
+tool = "Bash"
+input = { command = "grep -rn tool /Users/user/Desktop" }
+[[call]]
+tool = "Bash"
+input = { command = "ls -lR ~/Pictures" }
+[[call]]
+tool = "Bash"
+input = { command = "du -sh ../../" }
+
+# Its own folder, a narrower one, one file, or a listing without -R pass.
+[[call]]
+tool = "Grep"
+input = { pattern = "x" }
+[[call]]
+tool = "Glob"
+input = { pattern = "**/*.rs" }
+[[call]]
+tool = "Grep"
+input = { pattern = "x", path = "/Users/user/Documents/project" }
+[[call]]
+tool = "Read"
+input = { file_path = "/Users/user/Documents/notes.md" }
+[[call]]
+tool = "Bash"
+input = { command = "find . -name '*.md'" }
+[[call]]
+tool = "Bash"
+input = { command = "rg -l tool ~/Documents/project" }
+[[call]]
+tool = "Bash"
+input = { command = "ls -lr ~" }
+[[call]]
+tool = "Bash"
+input = { command = "grep -n tool ~/notes.md" }

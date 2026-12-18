@@ -1,0 +1,39 @@
+{
+  "id": 7,
+  "jsonrpc": "2.0",
+  "result": {
+    "cwd": "/Users/me/project",
+    "id": "46a00a0e-8786-4cd6-bebc-1a6aa8b07ba5",
+    "imported": {
+      "from": "codex",
+      "skipped": 0,
+      "version": "0.166.0"
+    },
+    "looks_repeatable": false,
+    "started_ms": 1795000000000,
+    "term": "46a00a0e-8786-4cd6-bebc-1a6aa8b07ba5",
+    "turns": [
+      {
+        "actions": [
+          {
+            "error": null,
+            "outcome": "ok",
+            "tool": "Read",
+            "what": "src/totals.ts"
+          },
+          {
+            "error": null,
+            "outcome": "no_result",
+            "tool": "Bash",
+            "what": "git push"
+          }
+        ],
+        "finished": false,
+        "number": 1,
+        "prompt": "Fix the failing tests",
+        "reply": null
+      }
+    ],
+    "waiting": "Bash"
+  }
+}

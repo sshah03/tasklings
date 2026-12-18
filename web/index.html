@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Tasklings</title>
+    <link rel="stylesheet" href="/vendor/xterm.css" />
+    <link rel="stylesheet" href="/style.css" />
+    <script type="module" src="/dist/browser/main.js"></script>
+  </head>
+  <body>
+    <!-- The window's title bar (in the desktop app, its drag area, with the
+         window controls drawn over its left end). -->
+    <header class="titlebar" data-tauri-drag-region>
+      <div class="lights-space" data-tauri-drag-region></div>
+      <div class="wtitle" id="wtitle" data-tauri-drag-region><b>Tasklings</b></div>
+      <div class="tright" data-tauri-drag-region><button class="cmdk" type="button" id="cmdk"><span>Search or run…</span><kbd>⌘K</kbd></button></div>
+    </header>
+    <div class="frame">
+      <nav aria-label="Sessions">
+        <div id="sessions"></div>
+        <button class="navfoot" type="button" id="open-settings">Settings <kbd>⌘,</kbd></button>
+      </nav>
+      <main></main>
+    </div>
+    <footer class="status">
+      <span class="msg" id="status-msg" role="status" aria-live="polite"></span>
+      <span class="grow"></span>
+      <span id="status-right"></span>
+    </footer>
+  </body>
+</html>

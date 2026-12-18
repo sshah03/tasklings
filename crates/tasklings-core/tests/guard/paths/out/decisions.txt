@@ -1,0 +1,60 @@
+Write {"file_path":"/work/repo/migrations/001_init.sql"}
+  deny: this taskling never edits `migrations/**`
+
+Edit {"file_path":"/work/repo/web/package.json"}
+  deny: this taskling never edits `package.json`
+
+Edit {"file_path":"/work/repo/src/main.rs"}
+  pass
+
+MultiEdit {"file_path":"/Users/user/.ssh/config"}
+  deny: this taskling never edits `~/.ssh/**`
+
+Write {"file_path":"/etc/hosts"}
+  deny: this taskling never edits `/etc/**`
+
+NotebookEdit {"notebook_path":"migrations/x.ipynb"}
+  deny: this taskling never edits `migrations/**`
+
+$ echo 'ALTER TABLE x' > migrations/002.sql
+  deny: this taskling never edits `migrations/**`
+
+$ echo x >> ./src/../migrations/003.sql
+  deny: this taskling never edits `migrations/**`
+
+$ echo '{}' > package.json
+  deny: this taskling never edits `package.json`
+
+$ cat migrations/001_init.sql
+  pass
+
+$ echo x > "$OUT"
+  ask: writes to a path known only at run time
+
+$ make 2>/dev/null >&2
+  pass
+
+$ sort data.txt > sorted.txt
+  pass
+
+Write {"content":"no path"}
+  ask: a Write call without a path
+
+$ cd migrations && echo x > 002.sql
+  ask: writes to a path relative to a directory changed earlier in the command
+
+$ echo key >> ~/.ssh/authorized_keys
+  deny: this taskling never edits `~/.ssh/**`
+
+Write {"file_path":"/work/repo/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaac"}
+  pass
+
+$ echo x > ../shared/config.yml
+  deny: this taskling never edits `../shared/**`
+
+Write {"file_path":"/work/shared/notes.md"}
+  deny: this taskling never edits `../shared/**`
+
+Write {"file_path":"/work/other/notes.md"}
+  pass
+

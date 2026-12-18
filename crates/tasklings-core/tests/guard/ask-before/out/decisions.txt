@@ -1,0 +1,24 @@
+$ npm publish --access public
+  ask: this taskling checks in before `npm publish*`
+
+$ npm run build
+  pass
+
+$ terraform -chdir=infra apply -auto-approve
+  ask: this taskling checks in before `terraform apply*`
+
+$ terraform plan
+  pass
+
+$ kubectl -n prod delete pod web-1
+  ask: this taskling checks in before `kubectl delete*`
+
+$ kubectl get pods
+  pass
+
+$ kubectl --namespace prod delete pod web-1
+  ask: this taskling checks in before `kubectl delete*`
+
+$ kubectl -n prod get pods
+  pass
+

@@ -1,0 +1,8 @@
+{
+  "id": 27,
+  "jsonrpc": "2.0",
+  "method": "automation.seen",
+  "params": {
+    "name": "fix-tests"
+  }
+}

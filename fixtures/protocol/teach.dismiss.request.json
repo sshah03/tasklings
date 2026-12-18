@@ -1,0 +1,9 @@
+{
+  "id": 22,
+  "jsonrpc": "2.0",
+  "method": "teach.dismiss",
+  "params": {
+    "id": "8e2f3a4b-5c6d-4e7f-9081-92b3c4d5e6f7",
+    "name": "fix-tests"
+  }
+}

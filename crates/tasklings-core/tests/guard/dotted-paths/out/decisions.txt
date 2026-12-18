@@ -1,0 +1,24 @@
+Write {"file_path":"/work/repo/db/migrations/004.sql"}
+  deny: this taskling never edits `./db/migrations/**`
+
+$ echo x > ./db/migrations/005.sql
+  deny: this taskling never edits `./db/migrations/**`
+
+Edit {"file_path":"/work/repo/config/app.yml"}
+  deny: this taskling never edits `config/`
+
+Edit {"file_path":"/work/repo/secrets.env"}
+  deny: this taskling never edits `./secrets.env`
+
+Edit {"file_path":"/work/repo/src/generated/api.rs"}
+  deny: this taskling never edits `src/./generated/*.rs`
+
+Edit {"file_path":"/work/repo/src/main.rs"}
+  pass
+
+Edit {"file_path":"/work/repo/configs/other.yml"}
+  pass
+
+Edit {"file_path":"/work/repo/deploy/secrets.env"}
+  pass
+

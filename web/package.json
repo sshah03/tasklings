@@ -1,0 +1,18 @@
+{
+  "name": "tasklings-web",
+  "private": true,
+  "license": "Apache-2.0",
+  "type": "module",
+  "description": "The Tasklings web client: plain TypeScript compiled by tsc, no framework, no bundler.",
+  "scripts": {
+    "vendor": "mkdir -p vendor && cp node_modules/@xterm/xterm/lib/xterm.mjs node_modules/@xterm/xterm/css/xterm.css node_modules/@xterm/addon-fit/lib/addon-fit.mjs vendor/",
+    "build": "npm run vendor && tsc -p .",
+    "test": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.1",
+    "@xterm/addon-fit": "0.11.0",
+    "@xterm/xterm": "6.0.0",
+    "typescript": "7.0.2"
+  }
+}

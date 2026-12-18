@@ -1,0 +1,60 @@
+{
+  "jsonrpc": "2.0",
+  "method": "tasklings",
+  "params": {
+    "tasklings": [
+      {
+        "description": "Fix failing tests and land the fix on a branch.",
+        "engine": "claude",
+        "look": {
+          "body": "#3E8E86",
+          "eyes": "round",
+          "pattern": "dots",
+          "shell": "#E2B13C",
+          "species": "moth"
+        },
+        "name": "fix-tests",
+        "needs_you": "Claude Code would ask whether to trust /Users/me/project, and nobody would be there to answer: run it there by hand once and answer yes",
+        "paused": false,
+        "place": "repo",
+        "stats": {
+          "clean": 1,
+          "days": 30,
+          "done": 0,
+          "last": {
+            "branch": "tl/greenlight/a5f6fcaf",
+            "clean": false,
+            "ended_ms": 1795000720000,
+            "id": "a5f6fcaf",
+            "judged": 3,
+            "published": {
+              "ms": 1795000720000,
+              "to": "fix/flaky-test",
+              "url": "https://github.com/me/project/pull/7"
+            },
+            "pushed": [
+              "9c1e2f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d0e"
+            ],
+            "result": "published",
+            "session": "46a00a0e-8786-4cd6-bebc-1a6aa8b07ba5",
+            "started_by": "test",
+            "started_ms": 1795000000000,
+            "unclean": [
+              "sent_back"
+            ],
+            "v": 1,
+            "version": 2
+          },
+          "published": 2,
+          "total": 3
+        },
+        "trigger": "manual",
+        "version": 2
+      },
+      {
+        "name": "broken-one",
+        "problem": "format is 2, but this version reads format 1"
+      }
+    ]
+  }
+}

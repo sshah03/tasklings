@@ -1,0 +1,20 @@
+{
+  "jsonrpc": "2.0",
+  "method": "sessions",
+  "params": {
+    "sessions": [
+      {
+        "cwd": "/Users/me/project",
+        "id": "46a00a0e-8786-4cd6-bebc-1a6aa8b07ba5",
+        "imported": false,
+        "live": true,
+        "looks_repeatable": true,
+        "started_ms": 1795000000000,
+        "term": "46a00a0e-8786-4cd6-bebc-1a6aa8b07ba5",
+        "title": "Fix the failing tests",
+        "turns": 2,
+        "waiting": null
+      }
+    ]
+  }
+}

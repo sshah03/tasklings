@@ -1,0 +1,133 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["name", "description", "done_when", "steps", "inputs", "rules", "checkpoints", "publish", "never", "left_out", "assumed"],
+  "properties": {
+    "name": {
+      "type": "string",
+      "description": "Short kebab-case name for the reusable agent, e.g. fix-flaky-tests. Lowercase letters, digits and single hyphens, at most 64 characters."
+    },
+    "description": {
+      "type": "string",
+      "description": "One or two sentences: what the agent does and when to use it. Written for someone choosing it from a list."
+    },
+    "done_when": {
+      "type": "string",
+      "description": "One sentence: the observable condition that means the job is finished."
+    },
+    "steps": {
+      "type": "array",
+      "description": "The repeatable procedure, in order. Leave out detours, false starts and one-off work.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["text", "turns"],
+        "properties": {
+          "text": {
+            "type": "string",
+            "description": "One imperative instruction on one line. Use {input_name} where an input's value goes."
+          },
+          "turns": {
+            "type": "array",
+            "items": { "type": "integer" },
+            "description": "The turn numbers this step was learned from."
+          }
+        }
+      }
+    },
+    "inputs": {
+      "type": "array",
+      "description": "Values that change between runs, in the order they would be passed as arguments.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "default", "from"],
+        "properties": {
+          "name": { "type": "string", "description": "snake_case name used as {name} in steps." },
+          "default": { "type": "string", "description": "The value to use when none is given: this session's value if it would likely be the same next time (a test command, a remote); empty if it names this one instance of the job (a crate, a version, a ticket, a pull request), so each run asks for it or finds it from `from`." },
+          "from": {
+            "type": ["string", "null"],
+            "description": "Where a run should get the value when none is given, e.g. 'the current git branch'. Null if it must be given."
+          }
+        }
+      }
+    },
+    "rules": {
+      "type": "array",
+      "description": "Standing instructions the agent must follow, especially ones the user taught by correcting it.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["text", "turn"],
+        "properties": {
+          "text": { "type": "string", "description": "The rule, on one line." },
+          "turn": {
+            "type": ["integer", "null"],
+            "description": "The turn where the user taught it, or null if it comes from the user's description."
+          }
+        }
+      }
+    },
+    "checkpoints": {
+      "type": "array",
+      "description": "Commands that must wait for the user's approval, because they publish, delete or are hard to undo.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["before", "show"],
+        "properties": {
+          "before": {
+            "type": "array",
+            "items": { "type": "string" },
+            "description": "Shell command patterns, e.g. 'git push*'. Only a trailing * is allowed."
+          },
+          "show": {
+            "type": "string",
+            "enum": ["diff", "summary"],
+            "description": "What the user reviews before approving."
+          }
+        }
+      }
+    },
+    "never": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["commands", "paths"],
+      "properties": {
+        "commands": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "Shell command patterns the agent must never run. Only a trailing * is allowed."
+        },
+        "paths": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "Path globs the agent must never edit."
+        }
+      }
+    },
+    "publish": {
+      "type": ["string", "null"],
+      "enum": ["pr", "branch", null],
+      "description": "How the user published the work in the session: 'branch' if they pushed it to the branch they were working on, 'pr' if they opened a pull request (or pushed a new branch for one). null if the session didn't publish."
+    },
+    "left_out": {
+      "type": "array",
+      "description": "Parts of the session deliberately not made into steps, so the user can check nothing important was dropped.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["turns", "why"],
+        "properties": {
+          "turns": { "type": "array", "items": { "type": "integer" } },
+          "why": { "type": "string" }
+        }
+      }
+    },
+    "assumed": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "Decisions made without evidence in the session, each on one line, for the user to confirm."
+    }
+  }
+}

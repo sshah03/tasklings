@@ -1,0 +1,38 @@
+{
+  "id": 32,
+  "jsonrpc": "2.0",
+  "result": {
+    "base": "",
+    "base_oid": "",
+    "branch": "",
+    "closed": {
+      "ms": 1795000090000,
+      "why": "finished"
+    },
+    "done_when": "The note says when to walk, or that nothing fits.",
+    "files": [
+      "walk.md"
+    ],
+    "folder": {
+      "folder": "/Users/me/Walks",
+      "output": "/Users/me/Walks/afternoon-walk-2026-12-16-1400"
+    },
+    "id": "b7e2d104",
+    "launched": true,
+    "more_files": false,
+    "note": "I'm free after 3 today.",
+    "publish": "pr",
+    "remote": null,
+    "reply": "Leave at 4:00 pm. No backup: noon to 3 pm are too windy.",
+    "repo": "",
+    "result_error": null,
+    "session": "0c2f9a61-5d3e-4b8a-9f17-6e4c2b1d8a90",
+    "started_by": "schedule",
+    "started_ms": 1795000000000,
+    "status": "ended",
+    "taskling": "afternoon-walk",
+    "traced": true,
+    "version": 1,
+    "worktree": ""
+  }
+}
