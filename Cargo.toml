@@ -45,6 +45,11 @@ tauri-plugin-notification = "2"
 # Test-only: `next`/`send` on that client; already in the tree through axum.
 futures-util = { version = "0.3", default-features = false, features = ["sink"] }
 
+# Backtraces keep files and lines; a debugger won't show variables. A fifth
+# smaller per build, and Cargo never clears old builds from target/debug.
+[profile.dev]
+debug = "line-tables-only"
+
 # Never set `panic = "abort"` in a profile: `hook trace` relies on catching
 # panics so it can exit 0 and never break a session.
 
