@@ -675,8 +675,19 @@ export interface Run {
   files?: string[];
   /** A folder run, from `run.get` only: there are more files than shown. */
   more_files?: boolean;
-  /** A folder run, from `run.get` only: what couldn't be read for its card. */
+  /** From `run.get` only, once it has ended: what the user did to put it right, in order. */
+  steers?: Steer[];
+  /** When Teach last read its corrections. */
+  taught_ms?: number;
+  /** From `run.get` only: what couldn't be read of the above. */
   result_error?: string | null;
+}
+
+/** `text` is the user's own words (a prompt, why they sent work back), or the
+ * tool they stopped or declined. */
+export interface Steer {
+  kind: "typed" | "sent_back" | "interrupted" | "declined";
+  text: string | null;
 }
 
 export interface RunCheckpoint {

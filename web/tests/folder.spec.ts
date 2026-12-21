@@ -174,6 +174,8 @@ test("a folder run shows what it wrote and said, and leaves the user's files", a
   await page.locator("#done-yes").click();
   await expect(page.locator("#notice")).toContainText(`What it wrote stays in ${run.folder.output}`);
   await expect(said.locator("p").first()).toHaveText("Changed it in walk.md too.");
+  // What the user had to say is offered back as a change to the recipe.
+  await expect(page.locator("#teach-offer li")).toHaveText(["“Make it 5”", "“It rains”"]);
   if (process.env.SHOTS) await page.screenshot({ path: join(process.env.SHOTS, "24-result-ended.png") });
   await page.locator("#remove-run").click();
   expect(JSON.parse(tasklings("rpc", "run.list")).runs).toEqual([]);

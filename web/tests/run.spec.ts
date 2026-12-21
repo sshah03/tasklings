@@ -136,6 +136,10 @@ test("a run asks before publishing, and publishes what the user approves", async
   await expect(page.locator("#stop-run")).toBeVisible();
   await expect(page.locator("#done-run")).toBeVisible();
   const [run] = JSON.parse(tasklings("rpc", "run.list")).runs;
+  appendFileSync(
+    join(home, "traces", `${run.session}.jsonl`),
+    JSON.stringify({ v: 1, ts_ms: run.started_ms + 10, event: { session_id: run.session, hook_event_name: "UserPromptSubmit", prompt_id: "p1", prompt: "Run greenlight" } }) + "\n",
+  );
 
   // The agent commits and asks.
   // Long enough that the patch, opened, is taller than the card.
@@ -164,7 +168,7 @@ test("a run asks before publishing, and publishes what the user approves", async
   // However long the patch, the decision is in sight, and the stat isn't
   // squeezed to make room for it.
   await expect(page.locator("#approve")).toBeInViewport({ ratio: 1 });
-  expect((await card.locator("pre.diff.stat").boundingBox())!.height).toBeGreaterThan(30);
+  await expect.poll(async () => (await card.locator("pre.diff.stat").boundingBox())?.height ?? 0).toBeGreaterThan(30);
 
   // Sent back with a reason: the agent hears it.
   await page.locator("#reject-reason").fill("add a regression test");
@@ -188,9 +192,36 @@ test("a run asks before publishing, and publishes what the user approves", async
   expect(git(join(home, "origin.git"), "rev-parse", run.branch)).toBe(git(run.worktree, "rev-parse", "HEAD"));
   bridge.close();
 
-  // Stopped, then removed: its pushed branch goes too, and nothing is left
-  // but the terminal's history.
-  await page.locator("#stop-run").click();
+  // Stopped: it had to be sent back, so its screen offers to teach that,
+  // quoting the reason. Once is enough.
+  await expect(page.locator("#teach-offer")).toHaveCount(0);
+  // An update arriving while the button is held down doesn't lose the click.
+  await page.locator("#stop-run").hover();
+  await page.mouse.down();
+  appendFileSync(
+    join(home, "traces", `${run.session}.jsonl`),
+    JSON.stringify({ v: 1, ts_ms: run.started_ms + 11, event: { session_id: run.session, hook_event_name: "Stop", prompt_id: "p1", last_assistant_message: "Published." } }) + "\n",
+  );
+  const replies = () => JSON.parse(tasklings("rpc", "session.list")).sessions.find((s: { id: string }) => s.id === run.session).replies;
+  await expect.poll(replies).toBe(1);
+  await page.waitForTimeout(1500); // the daemon pushes once a second
+  await page.mouse.up();
+  // The page learns the terminal is gone from the daemon's next look at tmux,
+  // which a busy machine can hold up.
+  await expect(page.locator("#notice")).toContainText("has ended", { timeout: 15_000 });
+  await expect(page.locator("#teach-offer li")).toHaveText(["Sent back: “add a regression test”"]);
+  if (process.env.SHOTS) await page.screenshot({ path: join(process.env.SHOTS, "27-teach-offer.png") });
+  await page.locator("#teach-run").click();
+  const suggestion = page.locator(".suggestion");
+  await expect(suggestion).toContainText("From your corrections in a run");
+  await suggestion.getByRole("button", { name: "Dismiss" }).click();
+  await expect(suggestion).toHaveCount(0);
+  await page.locator(`.session[data-id="${run.session}"]`).click();
+  await expect(page.locator("#notice")).toBeVisible();
+  await expect(page.locator("#teach-offer")).toHaveCount(0);
+
+  // Then removed: its pushed branch goes too, and nothing is left but the
+  // terminal's history.
   await page.locator("#remove-run").click();
   // Its terminal leaves the list, and the status bar says what stays on the
   // remote: deleting it there is the user's call.
@@ -234,6 +265,9 @@ test("a run with nothing to publish is marked done once its agent finishes", asy
   const got = JSON.parse(tasklings("rpc", "taskling.get", JSON.stringify({ name: "greenlight" })));
   const record = got.runs.find((r: { id: string }) => r.id === run.id);
   expect([record.result, record.clean]).toEqual(["done", true]);
+  // Nothing was corrected: nothing to teach.
+  expect(JSON.parse(tasklings("rpc", "run.get", JSON.stringify({ id: run.id }))).steers).toEqual([]);
+  await expect(page.locator("#teach-offer")).toHaveCount(0);
   await page.locator("#remove-run").click();
 });
 

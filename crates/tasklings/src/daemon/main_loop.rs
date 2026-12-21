@@ -558,7 +558,13 @@ pub fn handle(state: &mut State, client: ClientId, call: Call) -> Result<Value, 
             session,
             from,
             to,
-        } => teach::start(state, &name, &session, from, to),
+        } => {
+            let started = teach::start(state, &name, &session, from, to)?;
+            if let Some(run) = runs::taught(state, &session) {
+                announce_run(state, &run);
+            }
+            Ok(started)
+        }
         Call::TeachApply { name, id } => teach::apply(state, &name, &id),
         Call::TeachDismiss { name, id } => teach::dismiss(state, &name, &id),
         Call::AutomationSet {

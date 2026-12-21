@@ -844,6 +844,75 @@ pub fn correction_line(c: &Correction) -> String {
     }
 }
 
+/// Something the user did to put a run right: what makes it worth teaching
+/// from. `text` is their own words (a prompt, why they sent work back), or
+/// the tool they stopped or declined.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+pub struct Steer {
+    pub kind: SteerKind,
+    pub text: Option<String>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SteerKind {
+    Typed,
+    SentBack,
+    Interrupted,
+    Declined,
+}
+
+/// Characters of the user's words shown in a steer.
+const STEER_LIMIT: usize = 200;
+
+/// What the user did in a run to put it right, in order, by the rules of
+/// `verdict`: up to its last publication, and every send-back.
+pub fn steers(text: &str, published_ms: Option<u64>) -> Vec<Steer> {
+    let whole = read(text);
+    let judged = read_until(text, published_ms.unwrap_or(u64::MAX));
+    let sent_back = |turn: usize| {
+        whole
+            .sent_back
+            .iter()
+            .filter(move |b| b.turn == turn)
+            .map(|b| Steer {
+                kind: SteerKind::SentBack,
+                text: b.reason.as_deref().map(|r| first_line(r, STEER_LIMIT)),
+            })
+    };
+    let mut found = Vec::new();
+    for (i, turn) in whole.turns.iter().enumerate() {
+        if let Some(turn) = judged.turns.get(i) {
+            // The run's own prompt is the first. A new prompt before the
+            // agent finished is one of these too, so it isn't said twice.
+            if i > 0 && !turn.notification {
+                found.push(Steer {
+                    kind: SteerKind::Typed,
+                    text: turn.prompt.as_deref().map(|p| first_line(p, STEER_LIMIT)),
+                });
+            }
+            found.extend(turn.actions.iter().filter_map(|a| {
+                let kind = match a.outcome {
+                    Outcome::Interrupted => SteerKind::Interrupted,
+                    Outcome::Declined => SteerKind::Declined,
+                    Outcome::Denied | Outcome::Ok | Outcome::Failed(_) | Outcome::NoResult => {
+                        return None;
+                    }
+                };
+                Some(Steer {
+                    kind,
+                    text: Some(a.tool.clone()),
+                })
+            }));
+        }
+        found.extend(sent_back(turn.number));
+    }
+    if whole.turns.is_empty() {
+        found.extend(sent_back(1));
+    }
+    found
+}
+
 /// Why a finished run isn't clean (the spec: it met "done when", which the
 /// user judged by approving it, and they approved every checkpoint without
 /// correcting it). A denial by Claude Code's classifier or a rule isn't
@@ -1328,6 +1397,47 @@ mod tests {
             r#"{"v":1,"ts_ms":4,"sent_back":{"reason":"no"}}"#,
         ));
         assert_eq!(super::unclean(&typed, true, false), [SentBack, Typed]);
+    }
+
+    /// Teach is offered with the user's own words, by the rules a run is
+    /// judged clean by: not what Claude Code delivered, nor what they typed
+    /// once it had published, but every send-back.
+    #[test]
+    fn steers_quote_the_user_by_the_rules_of_the_verdict() {
+        use super::SteerKind::*;
+        use super::Unclean;
+        let line = |ts: u64, prompt: &str, text: &str| {
+            serde_json::json!({ "v": 1, "ts_ms": ts, "event": { "session_id": "r", "hook_event_name": "UserPromptSubmit", "prompt_id": prompt, "prompt": text } })
+                .to_string()
+        };
+        let text = [
+            line(1, "p1", "the recipe"),
+            line(2, "p2", "<task-notification><task-id>b1</task-id>"),
+            line(3, "p3", "use the driest hour\nnot the warmest"),
+            super::sent_back_line(Some("add a test"), 4),
+            line(6, "p4", "thanks"),
+            super::sent_back_line(None, 7),
+        ]
+        .join("\n");
+        let said = |published| -> Vec<_> {
+            super::steers(&text, published)
+                .into_iter()
+                .map(|s| (s.kind, s.text))
+                .collect()
+        };
+        let typed = |t: &str| (Typed, Some(t.to_owned()));
+        let until_published = [
+            typed("use the driest hour…"),
+            (SentBack, Some("add a test".to_owned())),
+            (SentBack, None),
+        ];
+        assert_eq!(said(Some(5)), until_published);
+        assert_eq!(said(None)[2], typed("thanks"));
+        assert_eq!(
+            super::verdict(&text, Some(5), None, false),
+            Some(vec![Unclean::SentBack, Unclean::Typed, Unclean::Redirect])
+        );
+        assert_eq!(super::steers(&line(1, "p1", "the recipe"), None), []);
     }
 
     /// Claude Code hands the agent a background task's result as a prompt

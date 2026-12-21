@@ -4,7 +4,7 @@
 
 import { drawn, defaultLook, safeLook } from "../common/mascot.js";
 import { ERRORS } from "../common/protocol.js";
-import type { Hatch, Methods, Run, SessionEntry, TasklingRow } from "../common/protocol.js";
+import type { Hatch, Methods, Run, SessionEntry, Steer, TasklingRow } from "../common/protocol.js";
 import { Daemon, DaemonError } from "../rpc.js";
 import { h, patchLines } from "./elements.js";
 import type { Child } from "./elements.js";
@@ -153,10 +153,11 @@ function destination(run: Run): string {
   const c = run.checkpoint!;
   return run.publish === "branch" ? run.base : (c.publish_as ?? c.branch);
 }
-/** A folder run's result for its card (`run.get`), by run ID, with the
+/** What `run.get` says of a run beyond its snapshot (a folder run's result,
+ * and what the user corrected in one that ended), by run ID, with the
  * terminal's progress when it was read: read again when that changes (a
  * finished turn has a new reply, and maybe new files). */
-const results = new Map<string, { at: string; reply: string | null; files: string[]; more: boolean; error: string | null }>();
+const results = new Map<string, { at: string; reply: string | null; files: string[]; more: boolean; steers: Steer[]; error: string | null }>();
 const readingResult = new Set<string>();
 
 /** The file open on a folder run's card, by run ID: its text once read, or
@@ -194,26 +195,79 @@ function mainFile(reply: string, files: string[]): string | null {
   return named[0]?.f ?? text[0] ?? null;
 }
 
-/** A folder run's card: once its agent has replied, the file it made with
- * the reply beside it (what to check comes first there), and the other files
- * a click away; until then, the reply's place and the files so far. Null for
- * a repository run, or until the first read is back. */
-function resultCard(run: Run, entry: SessionEntry): HTMLElement | null {
-  if (!run.folder) return null;
+/** What was read of a run, read again when its terminal has moved on; null
+ * until the first read is back. */
+function readResult(run: Run, entry: SessionEntry) {
   const at = `${entry.turns}:${entry.replies}:${entry.live}:${entry.waiting ?? ""}`;
   const got = results.get(run.id);
   if (got?.at !== at && !readingResult.has(run.id)) {
     readingResult.add(run.id);
     void daemon
       .call("run.get", { id: run.id })
-      .then((r) => results.set(run.id, { at, reply: r.reply ?? null, files: r.files ?? [], more: r.more_files ?? false, error: r.result_error ?? null }))
-      .catch((error: Error) => results.set(run.id, { at, reply: null, files: [], more: false, error: error.message }))
+      .then((r) => results.set(run.id, { at, reply: r.reply ?? null, files: r.files ?? [], more: r.more_files ?? false, steers: r.steers ?? [], error: r.result_error ?? null }))
+      .catch((error: Error) => results.set(run.id, { at, reply: null, files: [], more: false, steers: [], error: error.message }))
       .finally(() => {
         readingResult.delete(run.id);
         if (selected === entry.id) renderSession();
       });
   }
-  if (!got) return null;
+  return got ?? null;
+}
+
+/** Corrections quoted on an ended run's screen, at most. */
+const STEERS_SHOWN = 4;
+
+/** What one correction was, for the person who made it. */
+function steered(s: Steer): string {
+  switch (s.kind) {
+    case "typed":
+      return s.text ? `“${s.text}”` : "You sent another prompt";
+    case "sent_back":
+      return s.text ? `Sent back: “${s.text}”` : "You sent its work back";
+    case "interrupted":
+      return `You stopped ${s.text}`;
+    case "declined":
+      return `You declined ${s.text}`;
+  }
+}
+
+/** On a run that ended after the user corrected it: what they said, and
+ * Teach, while it's fresh. Once per run; its row on the taskling's page
+ * keeps a Teach button. */
+function teachOffer(run: Run, entry: SessionEntry): HTMLElement | null {
+  const taskling = library.find((t) => t.name === run.taskling);
+  if (entry.live || run.status !== "ended" || run.taught_ms || !taskling || "problem" in taskling) return null;
+  const steers = readResult(run, entry)?.steers ?? [];
+  if (!steers.length) return null;
+  const more = steers.length - STEERS_SHOWN;
+  const teach = (e: Event) => {
+    const button = e.currentTarget as HTMLButtonElement;
+    button.disabled = true;
+    daemon
+      .call("teach.start", { name: run.taskling, session: run.session })
+      .then(() => selected === entry.id && showTaskling(run.taskling))
+      .catch((error: Error) => {
+        button.disabled = false;
+        say(`Couldn't start it: ${error.message}`);
+      });
+  };
+  return h(
+    "section",
+    { id: "teach-offer", "aria-labelledby": "teach-offer-title" },
+    h("h2", { id: "teach-offer-title" }, "You corrected this run"),
+    h("ul", {}, ...steers.slice(0, STEERS_SHOWN).map((s) => h("li", {}, steered(s))), more > 0 ? h("li", { class: "c3" }, `and ${more} more`) : null),
+    h("p", { class: "c2" }, `Claude can suggest a change to ${run.taskling}'s recipe, so you don't have to say it next time. Nothing changes until you apply it.`),
+    h("button", { class: "btn primary", type: "button", id: "teach-run", onclick: teach }, "Suggest a change"),
+  );
+}
+
+/** A folder run's card: once its agent has replied, the file it made with
+ * the reply beside it (what to check comes first there), and the other files
+ * a click away; until then, the reply's place and the files so far. Null for
+ * a repository run, or until the first read is back. */
+function resultCard(run: Run, entry: SessionEntry): HTMLElement | null {
+  const got = run.folder ? readResult(run, entry) : null;
+  if (!run.folder || !got) return null;
   const output = run.folder.output;
   const choice = picked.get(run.id);
   const path = choice !== undefined && got.files.includes(choice) ? choice : got.reply ? mainFile(got.reply, got.files) : null;
@@ -1066,7 +1120,8 @@ function renderSession(): void {
       );
   // The heading already names the taskling: a run adds only where it works.
   const meta = run ? (run.folder ? (run.folder.output.split("/").pop() ?? "") : run.branch) : detail(entry);
-  const bar = h("div", { class: "bar" }, h("h1", {}, rowName(entry)), h("span", { class: "meta" }, meta), h("span", { class: "grow" }), action);
+  // The key: its buttons act on the run as it is now.
+  const bar = h("div", { class: "bar", "data-key": run ? cardKey(run) : false }, h("h1", {}, rowName(entry)), h("span", { class: "meta" }, meta), h("span", { class: "grow" }), action);
   // A run's card, or, without one, what went wrong with its last action.
   const failure = run && !run.checkpoint ? runErrors.get(cardKey(run)) : undefined;
   const card = (run && checkpointCard(run)) ?? (failure ? h("p", { id: "checkpoint", class: "note bad", role: "alert" }, failure) : null);
@@ -1074,17 +1129,21 @@ function renderSession(): void {
   // Terminals are attached by the terminal's ID: after a /clear the session
   // ID changes but the terminal doesn't.
   if (entry.live && attached?.session === entry.term && main.querySelector("#terminal")) {
-    main.querySelector(".bar")?.replaceWith(bar);
+    // What's on the page after each step, to put the next one after.
+    const oldBar = main.querySelector(".bar");
+    let last: Element = oldBar ? swap(oldBar, bar) : bar;
     // Not while the reason is being typed (its text is kept, but a repaint
     // would take the caret away); the next repaint catches up.
     const old = main.querySelector<HTMLElement>("#checkpoint");
     const typing = document.activeElement?.id === "reject-reason" && old?.dataset.key === card?.dataset.key;
     if (!card) old?.remove();
-    else if (!old) bar.after(card);
-    else if (!typing) old.replaceWith(card);
+    else if (!old) {
+      last.after(card);
+      last = card;
+    } else last = typing ? old : swap(old, card);
     const oldResult = main.querySelector<HTMLElement>("#result");
     if (!result) oldResult?.remove();
-    else if (!oldResult) (card ?? bar).after(result);
+    else if (!oldResult) last.after(result);
     else if (oldResult.dataset.key !== result.dataset.key) oldResult.replaceWith(result);
     return;
   }
@@ -1109,12 +1168,21 @@ function renderSession(): void {
       run?.started_by === "replay" && run.status !== "failed"
         ? h("p", { class: "after" }, h("button", { class: "btn primary", type: "button", id: "compare-run", onclick: () => compareRun(run) }, "Compare with your session"))
         : null;
-    main.replaceChildren(...[bar, card, result, h("p", { id: "notice" }, why), compare].filter((e): e is HTMLElement => e !== null));
+    main.replaceChildren(...[bar, card, result, run ? teachOffer(run, entry) : null, h("p", { id: "notice" }, why), compare].filter((e): e is HTMLElement => e !== null));
     return;
   }
   const container = h("div", { id: "terminal" });
   main.replaceChildren(...[bar, card, result, container].filter((e): e is HTMLElement => e !== null));
   attached = new Attached(entry.term, container, token);
+}
+
+/** Replaces `old` unless `fresh` is the same, and gives the one now on the
+ * page: a button replaced while it's held down loses the click, and updates
+ * can come every second. */
+function swap(old: Element, fresh: Element): Element {
+  if (old.outerHTML === fresh.outerHTML) return old;
+  old.replaceWith(fresh);
+  return fresh;
 }
 
 /** A replay's comparison, on its taskling's page. */

@@ -1115,6 +1115,7 @@ mod tests {
                         last_published_ms: None,
                         folder: None,
                         replay: None,
+                        taught_ms: None,
                         closed: None,
                         note: String::new(),
                         look: Some(tasklings_core::spec::Look { species: "moth".into(), body: "#3E8E86".into(), shell: "#E2B13C".into(), pattern: "dots".into(), eyes: "round".into() }),
@@ -1173,6 +1174,7 @@ mod tests {
                         traced: true,
                         last_published_ms: None,
                         replay: None,
+                        taught_ms: None,
                         folder: Some(super::super::runs::FolderRun {
                             folder: "/Users/me/Walks".into(),
                             output: "/Users/me/Walks/afternoon-walk-2026-12-16-1400".into(),
@@ -1188,6 +1190,7 @@ mod tests {
                     run["reply"] = json!("Leave at 4:00 pm. No backup: noon to 3 pm are too windy.");
                     run["files"] = json!(["walk.md"]);
                     run["more_files"] = json!(false);
+                    run["steers"] = json!([{ "kind": "typed", "text": "Start with the driest hour" }]);
                     run["result_error"] = Value::Null;
                     run
                 }),
@@ -1293,6 +1296,7 @@ mod tests {
                             last_published_ms: Some(1_795_000_720_000),
                             folder: None,
                             replay: None,
+                        taught_ms: None,
                             closed: None,
                             note: String::new(),
                             look: None,

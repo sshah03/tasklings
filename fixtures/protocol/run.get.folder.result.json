@@ -31,6 +31,12 @@
     "started_by": "schedule",
     "started_ms": 1795000000000,
     "status": "ended",
+    "steers": [
+      {
+        "kind": "typed",
+        "text": "Start with the driest hour"
+      }
+    ],
     "taskling": "afternoon-walk",
     "traced": true,
     "version": 1,

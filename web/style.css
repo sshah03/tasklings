@@ -230,6 +230,10 @@ pre.diff { margin: 0; padding: 8px 10px; font: 12px/1.45 var(--mono); background
 #terminal .xterm { position: absolute; inset: 0; padding: 8px; }
 #notice { margin: 24px; color: var(--text-2); }
 #notice + .after { margin: 0 24px; }
+#teach-offer { flex: none; padding: 14px 24px 16px; border-bottom: 1px solid var(--line); }
+#teach-offer h2 { margin: 0 0 6px; font-size: 13px; font-weight: 600; }
+#teach-offer ul { margin: 0 0 8px; padding-left: 18px; max-width: 80ch; }
+#teach-offer p { margin: 0 0 10px; max-width: 80ch; }
 
 /* Hatch takeover */
 /* Fills main, between the title and status bars, so the panel scrolls and

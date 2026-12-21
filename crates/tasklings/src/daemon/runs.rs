@@ -233,6 +233,9 @@ pub struct Run {
     /// A replay (`StartedBy::Replay`): the session's start and result.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub replay: Option<Replay>,
+    /// When Teach last read its corrections: its screen offers that once.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub taught_ms: Option<u64>,
 }
 
 /// When and why Tasklings closed a run nobody was watching.
@@ -397,10 +400,10 @@ impl Record {
     }
 }
 
-/// The record of a run that is still here.
-fn record(state: &State, run: &Run, status: &str) -> Record {
+/// Where a run's work went, if it was published.
+fn published_at(run: &Run) -> Option<Publication> {
     // Runs saved before `published` existed: their checkpoint says so.
-    let published = run.published.clone().or_else(|| {
+    run.published.clone().or_else(|| {
         let c = run.checkpoint.as_ref().filter(|c| c.published())?;
         Some(Publication {
             ms: c.approved_ms.unwrap_or(c.asked_ms),
@@ -410,7 +413,20 @@ fn record(state: &State, run: &Run, status: &str) -> Record {
             },
             url: c.pr.as_ref().and_then(|o| o.url.clone()),
         })
-    });
+    })
+}
+
+/// Until when a run is judged: its last publication, or else when the user
+/// marked it done. What they do after that is closing up.
+fn judged_until(run: &Run) -> Option<u64> {
+    run.last_published_ms
+        .or(published_at(run).map(|p| p.ms))
+        .or(run.done_ms)
+}
+
+/// The record of a run that is still here.
+fn record(state: &State, run: &Run, status: &str) -> Record {
+    let published = published_at(run);
     // Published counts as soon as it happens, even with the terminal open.
     let result = match status {
         _ if published.is_some() => RunResult::Published,
@@ -430,18 +446,12 @@ fn record(state: &State, run: &Run, status: &str) -> Record {
     // prompt, is unknown, never clean.
     let finished = !matches!(status, "starting" | "running");
     let (clean, unclean) = match (finished && run.traced, run_trace(state, run)) {
-        (true, Ok(text)) => match trace::verdict(
-            &text,
-            // Finished: published, or else marked done by the user.
-            run.last_published_ms
-                .or(published.as_ref().map(|p| p.ms))
-                .or(run.done_ms),
-            run.stopped_ms,
-            unattended(run),
-        ) {
-            Some(why) => (Some(why.is_empty()), why),
-            None => (None, Vec::new()),
-        },
+        (true, Ok(text)) => {
+            match trace::verdict(&text, judged_until(run), run.stopped_ms, unattended(run)) {
+                Some(why) => (Some(why.is_empty()), why),
+                None => (None, Vec::new()),
+            }
+        }
         (true, Err(err)) => {
             eprintln!("tasklings: run {}: {err:#}", run.id);
             (None, Vec::new())
@@ -950,6 +960,7 @@ pub fn start(state: &mut State, name: &str, start: Start<'_>) -> Result<Value, E
         note: note.to_owned(),
         look: taskling.look.clone(),
         cost_usd: None,
+        taught_ms: None,
         done_when: taskling.done_when.clone(),
         published: None,
         started_by,
@@ -1179,6 +1190,7 @@ fn start_in_folder(
         traced: true,
         last_published_ms: None,
         replay: None,
+        taught_ms: None,
         folder: Some(FolderRun {
             folder: folder.display().to_string(),
             output: output.display().to_string(),
@@ -2046,26 +2058,47 @@ pub fn get(state: &State, id: &str) -> Result<Value, ErrorKind> {
     snapshot_of(state, &run)
 }
 
+/// Notes that Teach read the corrections in `session`, if it's a run's that
+/// is still here: that run's ID.
+pub fn taught(state: &State, session: &str) -> Option<String> {
+    let mut run = every_run(state)
+        .ok()?
+        .into_iter()
+        .find(|r| r.session == session)?;
+    run.taught_ms = Some(now_ms());
+    // Teaching has started either way; at worst its screen offers it again.
+    if let Err(err) = save(state, &run) {
+        eprintln!("tasklings: run {}: {err:#}", run.id);
+    }
+    Some(run.id)
+}
+
 /// `run.get`, the RPC: a folder run also carries its result, for its card
-/// (its agent's latest reply and the files in its own folder). Only here:
+/// (its agent's latest reply and the files in its own folder), and one that
+/// has ended what the user did to put it right (`trace::steers`). Only here:
 /// listing runs and `run` notifications never read traces or folders. What
 /// can't be read is said in `result_error`, never a failed call.
 pub fn get_with_result(state: &State, id: &str) -> Result<Value, ErrorKind> {
     let run = checked(state, id)?;
     let mut value = snapshot_of(state, &run)?;
+    let ended = value["status"] == "ended";
+    if !ended && run.folder.is_none() {
+        return Ok(value);
+    }
+    let mut errors = Vec::new();
+    let text = run_trace(state, &run).unwrap_or_else(|err| {
+        errors.push(format!("{err:#}"));
+        String::new()
+    });
+    if ended {
+        value["steers"] = json!(trace::steers(&text, judged_until(&run)));
+    }
     if let Some(f) = &run.folder {
-        let mut errors = Vec::new();
-        let reply = match run_trace(state, &run) {
-            Ok(text) => trace::read(&text)
-                .turns
-                .iter()
-                .rev()
-                .find_map(|t| t.reply.clone()),
-            Err(err) => {
-                errors.push(format!("{err:#}"));
-                None
-            }
-        };
+        let reply = trace::read(&text)
+            .turns
+            .iter()
+            .rev()
+            .find_map(|t| t.reply.clone());
         let listed = own_output(&f.output).and_then(|dir| match dir {
             Some(dir) => files_in(dir),
             None => Ok((Vec::new(), false)),
@@ -2080,8 +2113,8 @@ pub fn get_with_result(state: &State, id: &str) -> Result<Value, ErrorKind> {
         value["reply"] = json!(reply);
         value["files"] = json!(files);
         value["more_files"] = json!(more);
-        value["result_error"] = json!((!errors.is_empty()).then(|| errors.join("; ")));
     }
+    value["result_error"] = json!((!errors.is_empty()).then(|| errors.join("; ")));
     Ok(value)
 }
 

@@ -77,7 +77,8 @@ fn checked(name: &str, id: &str) -> Result<(), ErrorKind> {
 /// What the user corrected in turns `from` to `to` of `session`, one per
 /// line, for the pass: their send-backs (with the whole reason), interrupts,
 /// declines and redirects; in one of the taskling's runs (here or removed),
-/// every prompt they typed after the run's own. A refusal by Claude Code's
+/// every prompt they typed after the run's own (not a background result
+/// Claude Code delivered as one). A refusal by Claude Code's
 /// classifier or a rule isn't the user's, so it isn't listed.
 fn corrections(
     state: &State,
@@ -121,7 +122,7 @@ fn corrections(
             .turns
             .iter()
             .skip(1)
-            .filter(|t| (from..=to).contains(&t.number))
+            .filter(|t| !t.notification && (from..=to).contains(&t.number))
         {
             if let Some(prompt) = &turn.prompt {
                 let first: String = prompt
