@@ -13,6 +13,7 @@ mod replay;
 mod runs;
 mod sessions;
 mod settings;
+mod shared;
 mod state;
 mod tasklings;
 mod teach;

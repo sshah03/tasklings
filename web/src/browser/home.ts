@@ -3,10 +3,11 @@
 // worth hatching), and the tools Tasklings needs when one is missing.
 
 import { defaultLook, safeLook } from "../common/mascot.js";
-import type { Importable, Place, RunRecord, RunResult, SessionEntry, StatusResult, TasklingRow, Tool } from "../common/protocol.js";
+import type { Importable, Methods, Place, RunRecord, RunResult, SessionEntry, SharedRow, StatusResult, TasklingRow, Tool } from "../common/protocol.js";
 import type { Daemon } from "../rpc.js";
 import { h } from "./elements.js";
 import { mascot } from "./look.js";
+import { folderName, sharedView } from "./shared.js";
 import { desktop } from "./shell.js";
 
 /** What to do about a missing tool, in one line. */
@@ -91,6 +92,11 @@ export class Home {
   private codex: { listing: boolean; error: string | null } = { listing: false, error: null };
   private bringing: string | null = null;
 
+  /** Recipes the user's repositories share, and the one being looked over. */
+  private shared: SharedRow[] = [];
+  private sharedError: string | null = null;
+  private looking: { got: Methods["share.get"]["result"]; adding: boolean; error: string | null } | null = null;
+
   constructor(
     private root: HTMLElement,
     private daemon: Daemon,
@@ -98,6 +104,55 @@ export class Home {
   ) {
     void this.poll();
     void this.listOutside();
+    void this.listShared();
+    // Back from a `git pull` in another window, perhaps.
+    window.addEventListener("focus", this.listShared);
+  }
+
+  private listShared = async (): Promise<void> => {
+    let shared: SharedRow[] = [];
+    let problem: string | null = null;
+    try {
+      shared = (await this.daemon.call("share.list", {})).shared;
+    } catch (error) {
+      problem = (error as Error).message;
+    }
+    // Redrawn only when something changed: a redraw takes focus away.
+    if (this.dead || (JSON.stringify(shared) === JSON.stringify(this.shared) && problem === this.sharedError)) return;
+    this.shared = shared;
+    this.sharedError = problem;
+    this.render();
+  };
+
+  private async look(row: { repo: string; name: string }): Promise<void> {
+    try {
+      const got = await this.daemon.call("share.get", { repo: row.repo, name: row.name });
+      this.looking = { got, adding: false, error: null };
+      this.sharedError = null;
+    } catch (error) {
+      this.sharedError = (error as Error).message;
+    }
+    if (this.dead) return;
+    this.render();
+    if (this.looking) this.root.querySelector(".page")?.scrollTo(0, 0);
+  }
+
+  private async addShared(): Promise<void> {
+    const looking = this.looking;
+    if (!looking || looking.adding) return;
+    looking.adding = true;
+    looking.error = null;
+    this.render();
+    const { repo, text, taskling } = looking.got;
+    try {
+      await this.daemon.call("share.add", { repo, name: taskling.name, text });
+    } catch (error) {
+      looking.adding = false;
+      looking.error = (error as Error).message;
+      if (!this.dead) this.render();
+      return;
+    }
+    if (!this.dead) this.actions.showTaskling(taskling.name);
   }
 
   /** Lists by folder and date only; nothing is read until one is picked. Asks again while Codex's are being listed. */
@@ -139,10 +194,12 @@ export class Home {
     this.library = library;
     this.candidates = candidates;
     this.render();
+    void this.listShared();
   }
 
   dispose(): void {
     this.dead = true;
+    window.removeEventListener("focus", this.listShared);
     clearTimeout(this.timer);
   }
 
@@ -192,6 +249,16 @@ export class Home {
 
   private render(): void {
     if (this.dead) return;
+    if (this.looking) {
+      const scrolled = this.root.querySelector(".page")?.scrollTop ?? 0;
+      const leave = () => ((this.looking = null), this.render());
+      this.root.replaceChildren(
+        h("div", { class: "bar" }, h("button", { class: "link", type: "button", onclick: leave }, "Tasklings"), h("span", { class: "c3" }, "/"), h("h1", {}, this.looking.got.taskling.name), h("span", { class: "grow" })),
+        h("div", { class: "page" }, sharedView(this.looking.got, this.looking, { add: () => void this.addShared(), cancel: leave })),
+      );
+      this.root.querySelector(".page")!.scrollTop = scrolled;
+      return;
+    }
     const typing = document.activeElement?.id === "home-cwd";
     const tools = this.status?.tools ?? null;
     const missing = (tools ?? []).filter((t) => t.required && t.version === null);
@@ -215,6 +282,7 @@ export class Home {
           urgent ? this.toolsSection(tools, settingsProblem, true) : null,
           this.openSection(missing.map((t) => t.name)),
           empty ? this.hatchSection() : this.librarySection(),
+          this.sharedSection(),
           this.outsideSection(),
           // Before there is a library, show what was found; after, only a problem.
           !urgent && empty ? this.toolsSection(tools, null, false) : null,
@@ -327,6 +395,46 @@ export class Home {
           { class: "lib" },
           h("thead", {}, h("tr", {}, h("th", {}), h("th", {}, "Taskling"), h("th", { class: "hide-sm" }, "Last 30 days"), h("th", { class: "hide-sm" }, "Last run"), h("th", {}))),
           h("tbody", {}, ...rows),
+        ),
+      ),
+    );
+  }
+
+  /** What the user's repositories share that the library doesn't have. */
+  private sharedSection(): HTMLElement | null {
+    const rows = this.shared.filter((s) => "problem" in s || s.standing === "new" || s.standing === "update" || s.standing === "taken");
+    if (!rows.length && !this.sharedError) return null;
+    const about = (s: SharedRow) =>
+      "problem" in s
+        ? h("div", { class: "job bad" }, s.problem)
+        : s.standing === "taken"
+          ? h("div", { class: "job" }, "You already have another taskling or skill with this name.")
+          : h("div", { class: "job" }, s.description);
+    return h(
+      "section",
+      { id: "shared-list" },
+      h("h2", {}, "Shared in your repositories"),
+      this.sharedError ? h("p", { class: "note bad", role: "alert" }, this.sharedError) : null,
+      h(
+        "div",
+        { class: "tbl" },
+        h(
+          "table",
+          { class: "lib" },
+          h(
+            "tbody",
+            {},
+            ...rows.map((s) =>
+              h(
+                "tr",
+                { "data-shared": s.name },
+                h("td", { class: "sp" }, mascot(!("problem" in s) && s.look ? safeLook(s.look, defaultLook(s.name)) : defaultLook(s.name), "mini")),
+                h("td", {}, h("div", { class: "nm" }, s.name), about(s)),
+                h("td", { class: "c2 hide-sm mono", title: s.repo }, folderName(s.repo)),
+                h("td", { class: "act" }, "problem" in s || s.standing === "taken" ? null : h("button", { class: "btn", type: "button", onclick: () => void this.look(s) }, s.standing === "update" ? "See update" : "Look it over")),
+              ),
+            ),
+          ),
         ),
       ),
     );

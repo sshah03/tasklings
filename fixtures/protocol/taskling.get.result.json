@@ -2,6 +2,7 @@
   "id": 14,
   "jsonrpc": "2.0",
   "result": {
+    "added_from": null,
     "allowed": [],
     "automation": {
       "automation": {

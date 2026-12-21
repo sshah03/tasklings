@@ -5820,3 +5820,213 @@ fn a_replay_starts_where_the_session_did_and_is_compared_with_it() {
     let err = origin().unwrap_err();
     assert!(err.contains("no longer knows"), "{err}");
 }
+
+/// Records a session that ran in `cwd`, so its repository is one the user
+/// works in.
+fn worked_in(home: &Home, cwd: &Path) {
+    let id = "5a5a5a5a-0000-4000-8000-000000000001";
+    fs::create_dir_all(home.0.join("traces")).unwrap();
+    let event = json!({
+        "v": 1, "ts_ms": 1_763_460_000_000_u64, "term": id,
+        "event": { "session_id": id, "hook_event_name": "SessionStart", "source": "startup", "cwd": cwd },
+    });
+    fs::write(
+        home.0.join(format!("traces/{id}.jsonl")),
+        format!("{event}\n"),
+    )
+    .unwrap();
+}
+
+#[test]
+fn a_taskling_is_shared_through_a_repository_and_updated_from_it() {
+    let alice = Home::new("share-alice");
+    let bob = Home::new("share-bob");
+    let repo = fs::canonicalize(repo_with_remote(&alice.0)).unwrap();
+    let file = repo.join(".tasklings/greenlight.toml");
+    let spec = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../tasklings-core/tests/compile/greenlight/in/taskling.toml");
+    fs::create_dir_all(alice.0.join("tasklings/greenlight")).unwrap();
+    fs::copy(spec, alice.0.join("tasklings/greenlight/taskling.toml")).unwrap();
+    fs::create_dir_all(repo.join("src")).unwrap();
+    worked_in(&bob, &repo.join("src"));
+
+    let share = |home: &Home| {
+        let p = home
+            .call(
+                "share.preview",
+                json!({ "name": "greenlight", "repo": repo }),
+            )
+            .unwrap();
+        home.call("share.write", json!({ "name": "greenlight", "repo": repo, "text": p["text"], "replaces": p["replaces"] }))
+            .map(|_| p)
+    };
+    let shown = || {
+        bob.call("share.get", json!({ "name": "greenlight", "repo": repo }))
+            .unwrap()
+    };
+    let add = |text: &Value| {
+        bob.call(
+            "share.add",
+            json!({ "name": "greenlight", "repo": repo, "text": text }),
+        )
+    };
+    let listed = || bob.call("share.list", json!({})).unwrap()["shared"].clone();
+    let edit = |home: &Home, rule: &str| {
+        let mut t = home
+            .call("taskling.get", json!({ "name": "greenlight" }))
+            .unwrap()["taskling"]
+            .clone();
+        t["rules"]
+            .as_array_mut()
+            .unwrap()
+            .push(json!({ "text": rule }));
+        home.call(
+            "taskling.save",
+            json!({ "name": "greenlight", "taskling": t }),
+        )
+        .unwrap();
+    };
+
+    // A preview writes nothing, and where a rule was learned stays private.
+    let p = alice
+        .call(
+            "share.preview",
+            json!({ "name": "greenlight", "repo": repo }),
+        )
+        .unwrap();
+    assert!(!file.exists() && p["replaces"].is_null() && p["personal"] == json!([]));
+    assert!(!p["text"].as_str().unwrap().contains("learned_from"), "{p}");
+    assert_eq!(listed(), json!([]));
+    share(&alice).unwrap();
+    assert_eq!(mode(&file), 0o644);
+    // Written, never committed.
+    let status = Command::new("git")
+        .arg("-C")
+        .arg(&repo)
+        .args(["status", "--porcelain"])
+        .output()
+        .unwrap();
+    assert!(String::from_utf8_lossy(&status.stdout).contains("?? .tasklings/"));
+
+    // Bob is offered it, and gets exactly what was shown.
+    assert_eq!(listed()[0]["standing"], "new", "{}", listed());
+    let seen = shown();
+    assert_eq!(seen["taskling"]["name"], "greenlight");
+    let err = add(&json!("something else")).unwrap_err();
+    assert!(err.contains("look at it again"), "{err}");
+    assert!(!bob.0.join("tasklings/greenlight").exists());
+    add(&seen["text"]).unwrap();
+    let got = bob
+        .call("taskling.get", json!({ "name": "greenlight" }))
+        .unwrap();
+    assert_eq!(got["added_from"], json!(repo));
+    assert_eq!(got["taskling"]["version"], 1);
+    assert!(got["automation"]["automation"].is_null(), "{got}");
+    assert!(bob.0.join(".claude/skills/greenlight/SKILL.md").is_file());
+    assert_eq!(listed()[0]["standing"], "same");
+
+    // Alice's change reaches Bob as an update; his old version is kept.
+    edit(&alice, "Run the linter too.");
+    share(&alice).unwrap();
+    assert_eq!(listed()[0]["standing"], "update");
+    let seen = shown();
+    assert_eq!(seen["changes"], json!(["rules"]));
+    assert_eq!(seen["current"]["edited"], false);
+    add(&seen["text"]).unwrap();
+    let got = bob
+        .call("taskling.get", json!({ "name": "greenlight" }))
+        .unwrap();
+    assert_eq!(got["taskling"]["version"], 2);
+    assert_eq!(got["history"].as_array().unwrap().len(), 2);
+
+    // Bob's own edit isn't an update to take; once both change, it says his
+    // would be replaced.
+    edit(&bob, "Bob's own rule.");
+    assert_eq!(listed()[0]["standing"], "ahead");
+    edit(&alice, "And the formatter.");
+    share(&alice).unwrap();
+    assert_eq!(shown()["standing"], "update");
+    assert_eq!(shown()["current"]["edited"], true);
+
+    // Someone else's change to the file isn't overwritten unseen.
+    let p = alice
+        .call(
+            "share.preview",
+            json!({ "name": "greenlight", "repo": repo }),
+        )
+        .unwrap();
+    assert_eq!(p["same"], true);
+    share(&bob).unwrap();
+    let err = alice
+        .call("share.write", json!({ "name": "greenlight", "repo": repo, "text": p["text"], "replaces": p["replaces"] }))
+        .unwrap_err();
+    assert!(err.contains("look at it again"), "{err}");
+}
+
+#[test]
+fn a_shared_file_is_read_as_untrusted() {
+    let home = Home::new("share-untrusted");
+    let repo = fs::canonicalize(repo_with_remote(&home.0)).unwrap();
+    worked_in(&home, &repo);
+    let good = fs::read_to_string(
+        Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../tasklings-core/tests/compile/greenlight/in/taskling.toml"),
+    )
+    .unwrap();
+    let dir = repo.join(".tasklings");
+    let get = |name: &str| {
+        home.call("share.get", json!({ "name": name, "repo": repo }))
+            .map(|g| g["standing"].clone())
+    };
+
+    // A linked folder, and a linked file, lead anywhere: not followed.
+    let elsewhere = home.0.join("elsewhere");
+    fs::create_dir_all(&elsewhere).unwrap();
+    fs::write(elsewhere.join("greenlight.toml"), &good).unwrap();
+    std::os::unix::fs::symlink(&elsewhere, &dir).unwrap();
+    assert!(get("greenlight").is_err());
+    fs::remove_file(&dir).unwrap();
+    fs::create_dir(&dir).unwrap();
+    std::os::unix::fs::symlink(
+        elsewhere.join("greenlight.toml"),
+        dir.join("greenlight.toml"),
+    )
+    .unwrap();
+    let err = get("greenlight").unwrap_err();
+    assert!(err.contains("isn't a recipe"), "{err}");
+    fs::remove_file(dir.join("greenlight.toml")).unwrap();
+
+    let put = |text: &str| fs::write(dir.join("greenlight.toml"), text).unwrap();
+    put(&good.replacen("name = \"greenlight\"", "name = \"other\"", 1));
+    assert!(
+        get("greenlight")
+            .unwrap_err()
+            .contains("names itself other")
+    );
+    // Text that doesn't show, even in a comment.
+    put(&format!("# hi\u{200B}\n{good}"));
+    assert!(get("greenlight").unwrap_err().contains("U+200B"));
+    let rows = home.call("share.list", json!({})).unwrap();
+    assert!(
+        rows["shared"][0]["problem"]
+            .as_str()
+            .unwrap()
+            .contains("U+200B")
+    );
+    for name in ["../greenlight", "/etc/hosts", ""] {
+        assert!(get(name).is_err(), "{name}");
+    }
+
+    // The user's own skill by that name is never replaced.
+    put(&good);
+    assert_eq!(get("greenlight").unwrap(), "new");
+    fs::create_dir_all(home.0.join(".claude/skills/greenlight")).unwrap();
+    assert_eq!(get("greenlight").unwrap(), "taken");
+    let err = home
+        .call(
+            "share.add",
+            json!({ "name": "greenlight", "repo": repo, "text": good }),
+        )
+        .unwrap_err();
+    assert!(err.contains("another taskling or skill"), "{err}");
+}

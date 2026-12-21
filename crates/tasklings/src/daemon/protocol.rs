@@ -127,6 +127,32 @@ pub enum Call {
         to: u32,
         version: u32,
     },
+    /// The recipes shared by repositories the user has worked in.
+    ShareList,
+    /// One of them in full, to look over.
+    ShareGet {
+        repo: String,
+        name: String,
+    },
+    /// Adds it to the library, or updates the library's copy: exactly the
+    /// `text` the user was shown.
+    ShareAdd {
+        repo: String,
+        name: String,
+        text: String,
+    },
+    /// What sharing `name` through `repo` would write.
+    SharePreview {
+        name: String,
+        repo: String,
+    },
+    /// Writes it, as previewed, over the file seen there (`replaces`).
+    ShareWrite {
+        name: String,
+        repo: String,
+        text: String,
+        replaces: Option<String>,
+    },
     /// Starts a suggested change to `name` from the user's corrections in
     /// `session` (turns `from` to `to`).
     TeachStart {
@@ -253,6 +279,7 @@ impl Call {
                 | Call::TasklingRemove { .. }
                 | Call::TasklingPause { .. }
                 | Call::TasklingRollback { .. }
+                | Call::ShareAdd { .. }
                 | Call::TeachStart { .. }
                 | Call::TeachApply { .. }
                 | Call::TeachDismiss { .. }
@@ -507,6 +534,26 @@ pub fn decode(line: &str) -> Result<(Value, Call), (Value, ErrorKind)> {
                 version: version("version")?,
             }
         }
+        "share.list" => Call::ShareList,
+        "share.get" => Call::ShareGet {
+            repo: string(&id, params, "repo")?,
+            name: string(&id, params, "name")?,
+        },
+        "share.add" => Call::ShareAdd {
+            repo: string(&id, params, "repo")?,
+            name: string(&id, params, "name")?,
+            text: string(&id, params, "text")?,
+        },
+        "share.preview" => Call::SharePreview {
+            name: string(&id, params, "name")?,
+            repo: string(&id, params, "repo")?,
+        },
+        "share.write" => Call::ShareWrite {
+            name: string(&id, params, "name")?,
+            repo: string(&id, params, "repo")?,
+            text: string(&id, params, "text")?,
+            replaces: params["replaces"].as_str().map(str::to_owned),
+        },
         "teach.start" => Call::TeachStart {
             name: string(&id, params, "name")?,
             session: string(&id, params, "session")?,
@@ -1447,6 +1494,7 @@ mod tests {
                         "allowed": tasklings_core::compile::run_allowed(&sample_taskling()),
                         "mode": "auto",
                         "source": { "session": "46a00a0e-8786-4cd6-bebc-1a6aa8b07ba5", "from": 1, "to": 2, "hatch": "9b1c0d2e-3f4a-4b5c-8d6e-7f8091a2b3c4" },
+                        "added_from": null,
                         // The current row is the sample's own version (2).
                         "history": [
                             { "version": 2, "saved_ms": 1_795_000_500_000u64, "changes": ["steps", "tools"], "loads": true, "restores": null },
@@ -1519,6 +1567,59 @@ mod tests {
             (
                 "teach.start.result.json",
                 result(&json!(20), json!({ "id": "7d1e2f3a-4b5c-4d6e-8f70-81a2b3c4d5e6" })),
+            ),
+            (
+                "share.list.result.json",
+                result(
+                    &json!(60),
+                    json!({ "shared": [
+                        { "repo": "/Users/me/project", "name": "fix-tests", "description": "Fix failing tests and land the fix on a branch.", "look": sample_taskling().look, "standing": "update" },
+                        { "repo": "/Users/me/project", "name": "notes", "problem": "/Users/me/project/.tasklings/notes.toml: there are no steps" },
+                    ] }),
+                ),
+            ),
+            (
+                "share.get.request.json",
+                request(61, "share.get", json!({ "repo": "/Users/me/project", "name": "fix-tests" })),
+            ),
+            (
+                "share.get.result.json",
+                result(
+                    &json!(61),
+                    json!({
+                        "repo": "/Users/me/project",
+                        "text": "format = 1\nname = \"fix-tests\"\n",
+                        "allowed": ["Read"],
+                        "mode": "auto",
+                        "gh_writes": [],
+                        "taskling": sample_taskling(),
+                        "standing": "update",
+                        "current": { "taskling": sample_taskling(), "edited": true },
+                        "changes": ["rules"],
+                    }),
+                ),
+            ),
+            (
+                "share.add.request.json",
+                request(62, "share.add", json!({ "repo": "/Users/me/project", "name": "fix-tests", "text": "format = 1\nname = \"fix-tests\"\n" })),
+            ),
+            (
+                "share.preview.result.json",
+                result(
+                    &json!(63),
+                    json!({
+                        "repo": "/Users/me/project",
+                        "path": "/Users/me/project/.tasklings/fix-tests.toml",
+                        "same": false,
+                        "replaces": null,
+                        "personal": ["    \"Read /Users/me/notes.md\","],
+                        "text": "format = 1\nname = \"fix-tests\"\n",
+                    }),
+                ),
+            ),
+            (
+                "share.write.request.json",
+                request(64, "share.write", json!({ "name": "fix-tests", "repo": "/Users/me/project", "text": "format = 1\nname = \"fix-tests\"\n", "replaces": null })),
             ),
             (
                 "teach.apply.request.json",

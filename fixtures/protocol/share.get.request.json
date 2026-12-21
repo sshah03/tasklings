@@ -1,0 +1,9 @@
+{
+  "id": 61,
+  "jsonrpc": "2.0",
+  "method": "share.get",
+  "params": {
+    "name": "fix-tests",
+    "repo": "/Users/me/project"
+  }
+}

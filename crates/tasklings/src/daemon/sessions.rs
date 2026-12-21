@@ -215,6 +215,20 @@ pub fn in_terminal(state: &State, term: &str) -> Vec<String> {
         .collect()
 }
 
+/// The folders sessions ran in, newest session first, each once.
+pub(super) fn folders(state: &mut State) -> Vec<PathBuf> {
+    let mut traced = refresh(state);
+    traced.sort_by_key(|(_, s)| std::cmp::Reverse(s.started_ms));
+    let mut folders: Vec<PathBuf> = Vec::new();
+    for cwd in traced.into_iter().filter_map(|(_, s)| s.cwd) {
+        let cwd = PathBuf::from(cwd);
+        if !folders.contains(&cwd) {
+            folders.push(cwd);
+        }
+    }
+    folders
+}
+
 /// Brings the trace summaries up to date (a file is read again only when
 /// its size changed) and returns them. Needs no tmux: runs are judged by
 /// their traces, whatever tmux is doing.

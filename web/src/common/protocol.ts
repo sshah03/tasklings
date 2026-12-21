@@ -461,6 +461,9 @@ export interface TasklingList {
 }
 
 /** Method name to its params and result. */
+/** A recipe in a repository's `.tasklings/`. `new`: not in the library; `update`: it changed there since; `ahead`: only the library's copy did; `taken`: the library has something else by that name. */
+export type SharedRow = { repo: string; name: string; description: string; look: Look | null; standing: "new" | "same" | "update" | "ahead" | "taken" } | { repo: string; name: string; problem: string };
+
 export interface Methods {
   /** `events: true` asks for pushed notifications; the CLI leaves it out. */
   hello: { params: { protocol: number; token: string; events?: boolean }; result: HelloResult };
@@ -508,6 +511,8 @@ export interface Methods {
       /** The Claude Code permission mode its runs start in (`default`, `acceptEdits`, `plan`, `auto`, `dontAsk`), from the user's settings or how the latest run started; null until that's known. */
       mode: string | null;
       source: { session: string; from: number; to: number; hatch: string } | null;
+      /** The repository it was added from, if it wasn't hatched here. */
+      added_from: string | null;
       history: VersionRow[];
       paused: boolean;
       stats: RunStats;
@@ -525,6 +530,29 @@ export interface Methods {
   "automation.clear": { params: { name: string }; result: { cleared: boolean } };
   /** The user opened the taskling's page: what needed them is seen. */
   "automation.seen": { params: { name: string }; result: AutomationStatus };
+  /** The recipes shared by repositories the user has worked in. */
+  "share.list": { params: Record<string, never>; result: { shared: SharedRow[] } };
+  /** One in full, to look over. `current` is the library's copy when this would update it; `edited`: with the user's own changes, which it would replace. */
+  "share.get": {
+    params: { repo: string; name: string };
+    result: {
+      repo: string;
+      text: string;
+      taskling: Taskling;
+      allowed: string[];
+      mode: string | null;
+      gh_writes: string[];
+      standing: "new" | "same" | "update" | "ahead" | "taken";
+      current: { taskling: Taskling; edited: boolean } | null;
+      changes: Section[];
+    };
+  };
+  /** Adds it, or updates the library's copy: only if the file is still the `text` shown. */
+  "share.add": { params: { repo: string; name: string; text: string }; result: { files: string[]; dropped_tools: string[]; version: number; export_error?: string } };
+  /** What sharing would write; `replaces` is a different file there now; `personal`: lines naming the user's home folder. */
+  "share.preview": { params: { name: string; repo: string }; result: { repo: string; path: string; same: boolean; replaces: string | null; personal: string[]; text: string } };
+  /** Writes the previewed `text` over the file seen (`replaces`). Nothing is committed. */
+  "share.write": { params: { name: string; repo: string; text: string; replaces: string | null }; result: { path: string } };
   /** Starts a suggested change from the corrections in `session`. */
   "teach.start": { params: { name: string; session: string; from?: number; to?: number }; result: { id: string } };
   /** Applies a ready suggestion as a new version (from the version it was made from). */

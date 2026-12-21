@@ -104,9 +104,9 @@ const STARTS: Record<Taskling["trigger"]["kind"], string> = { manual: "When you 
 const ENGINE: Record<Taskling["engine"], string> = { claude: "Claude Code", codex: "Codex", either: "Claude Code or Codex" };
 /** Models to pick from: Claude Code's aliases, each its latest. */
 const MODELS: [string, string][] = [["fable", "Fable"], ["opus", "Opus"], ["sonnet", "Sonnet"], ["haiku", "Haiku"]];
-const modelName = (model?: string): string => (model ? (MODELS.find(([alias]) => alias === model)?.[1] ?? model) : "Your Claude Code default");
+export const modelName = (model?: string): string => (model ? (MODELS.find(([alias]) => alias === model)?.[1] ?? model) : "Your Claude Code default");
 /** A recipe's parts, as a history row names them. */
-const SECTION: Record<Section, string> = {
+export const SECTION: Record<Section, string> = {
   description: "description",
   steps: "steps",
   done_when: "done when",
@@ -251,16 +251,14 @@ function stamp(d: Date): string {
   return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}-${two(d.getHours())}${two(d.getMinutes())}`;
 }
 
-/** A part of a recipe as lines, to show what a change does to it. */
-/** What an input's empty field says: its default, or that the run finds it
- * itself (a date, the latest release), or that nothing fills it in. */
 /** What a run does about an input nobody filled in. */
 export function inputHint(input: { default: string; from?: string }): string {
   if (input.default) return `default: ${input.default}`;
   return input.from ? `leave empty: the run uses ${input.from}` : "none: give one each time";
 }
 
-function field(t: Taskling, section: Section): string[] {
+/** A part of a recipe as lines, to show what a change does to it. */
+export function field(t: Taskling, section: Section): string[] {
   switch (section) {
     case "description":
       return [t.description];
@@ -279,7 +277,11 @@ function field(t: Taskling, section: Section): string[] {
     case "publish":
       return [PUBLISH[t.publish ?? "pr"]];
     case "tools":
-      return t.tools.allow;
+      return [
+        ...t.tools.allow,
+        ...(t.tools.browser?.sites ?? []).map((site) => `your browser on ${site}`),
+        ...(t.tools.browser?.actions === "allow" ? ["clicks, typing and scripts in your browser without asking"] : []),
+      ];
     case "assumed":
       return t.assumed ?? [];
     case "trigger":
@@ -293,7 +295,7 @@ function field(t: Taskling, section: Section): string[] {
 
 /** Before and after, in order: the lines both keep (dimmed), and what goes
  * and comes where it does, so a reorder or a duplicate shows. */
-function diffBlock(before: string[], after: string[]): HTMLElement {
+export function diffBlock(before: string[], after: string[]): HTMLElement {
   // Longest common subsequence: the lines kept in place.
   const n = before.length;
   const m = after.length;
@@ -329,7 +331,7 @@ const ON_DISK: Record<ExportFile["on_disk"], string> = {
   missing: "Not written yet",
   unreadable: "Can't be read",
 };
-type Mode = "view" | "run" | "compare" | "edit" | "look" | "remove" | "automate";
+type Mode = "view" | "share" | "run" | "compare" | "edit" | "look" | "remove" | "automate";
 
 const MAC = /Mac|iPhone|iPad/.test(navigator.platform);
 
@@ -354,6 +356,9 @@ export class TasklingPage {
   private draft: { steps: string[]; rules: string[]; done_when: string; publish: Publish; model: string; sites: string[]; actions: Browser["actions"] } = { model: "", steps: [], rules: [], done_when: "", publish: "pr", sites: [], actions: "ask" };
   private look: Look | null = null;
   private error: string | null = null;
+  /** The Share form: where, what would be written there, and what was. */
+  private share: { repo: string; preview: Methods["share.preview"]["result"] | null } = { repo: "", preview: null };
+  private wrote: string | null = null;
   /** Saved, but something after the save went wrong (e.g. the export). */
   private warning: string | null = null;
   private dead = false;
@@ -504,6 +509,7 @@ export class TasklingPage {
           button("Edit", () => this.startEdit(t)),
           button("Change look", () => ((this.mode = "look"), (this.look = this.lookOf(t)), this.render())),
           button("Teach from a session…", () => ((this.picking = true), this.render()), "teach-from"),
+          button("Share…", () => this.startShare(t), "share"),
           button(paused ? "Resume" : "Pause", () => void this.act(async () => void (await this.daemon.call("taskling.pause", { name: t.name, paused: !paused }))), "pause"),
           button("Remove", () => ((this.mode = "remove"), this.render())),
         ),
@@ -519,6 +525,8 @@ export class TasklingPage {
             ? this.lookView(t)
             : this.mode === "remove"
               ? this.removeView(t)
+              : this.mode === "share"
+                ? this.shareView(t)
               : this.mode === "automate"
                 ? this.automateView(t)
                 : this.mode === "compare"
@@ -546,6 +554,7 @@ export class TasklingPage {
           header,
           this.error ? h("p", { class: "note bad", role: "alert" }, this.error) : null,
           this.warning ? h("p", { class: "note bad", role: "status" }, this.warning) : null,
+          this.wrote && viewing ? h("p", { class: "note", role: "status", id: "wrote" }, "Wrote ", h("span", { class: "mono" }, this.wrote), ". Commit and push it: anyone who pulls and works there in Tasklings can add it from Home.") : null,
           ...body,
         ),
       ),
@@ -1043,7 +1052,9 @@ export class TasklingPage {
           : v.version === 1
             ? source
               ? `Hatched from turns ${source.from}–${source.to} of session ${source.session.slice(0, 8)}`
-              : "First version"
+              : this.got!.added_from
+                ? `Added from ${this.got!.added_from}`
+                : "First version"
             : "—";
       const action = current
         ? h("span", { class: "c3" }, "Current")
@@ -1190,7 +1201,7 @@ export class TasklingPage {
     }
     if (!this.runForm.repo) {
       const source = this.got?.source?.session;
-      this.runForm.repo = (source && this.actions.folderOf(source)) || "";
+      this.runForm.repo = (source && this.actions.folderOf(source)) || (this.got?.taskling.place !== "folder" && this.got?.added_from) || "";
     }
     this.mode = "run";
     this.error = null;
@@ -1512,6 +1523,79 @@ export class TasklingPage {
         h("span", { class: "grow" }),
         h("button", { class: "btn", type: "button", onclick: () => ((this.mode = "view"), this.render()) }, "Cancel"),
         h("button", { class: "btn primary", type: "button", id: "save-look", onclick: () => void this.act(async () => void (await this.daemon.call("taskling.look", { name: t.name, look }))) }, "Save look"),
+      ),
+    ];
+  }
+
+  private startShare(t: Taskling): void {
+    const from = this.got!.source && t.place !== "folder" ? this.actions.folderOf(this.got!.source.session) : null;
+    this.share = { repo: this.share.repo || this.got!.added_from || from || "", preview: null };
+    this.wrote = null;
+    this.error = null;
+    this.mode = "share";
+    this.render();
+    this.root.querySelector<HTMLInputElement>("#share-repo")?.focus();
+  }
+
+  /** Sharing: the repository, then the exact file, then writing it. */
+  private shareView(t: Taskling): Child[] {
+    const { preview } = this.share;
+    const look = async () => {
+      this.error = null;
+      try {
+        this.share.preview = await this.daemon.call("share.preview", { name: t.name, repo: this.share.repo.trim() });
+      } catch (error) {
+        this.share.preview = null;
+        this.error = (error as Error).message;
+      }
+      this.render();
+    };
+    const write = (p: NonNullable<typeof preview>) =>
+      void this.act(async () => {
+        this.wrote = (await this.daemon.call("share.write", { name: t.name, repo: p.repo, text: p.text, replaces: p.replaces })).path;
+      });
+    const input = Object.assign(
+      h("input", {
+        type: "text",
+        id: "share-repo",
+        "aria-label": "Repository",
+        placeholder: "Repository, e.g. ~/code/project",
+        spellcheck: "false",
+        // Another place: what's shown below no longer says what would be written.
+        oninput: (e) => {
+          this.share.repo = (e.target as HTMLInputElement).value;
+          this.share.preview = null;
+          this.root.querySelector("#share-preview")?.remove();
+          this.root.querySelector("#share-write")?.setAttribute("disabled", "");
+        },
+        onkeydown: (e) => (e as KeyboardEvent).key === "Enter" && void look(),
+      }),
+      { value: this.share.repo },
+    );
+    return [
+      h(
+        "div",
+        { class: "fld" },
+        h("h2", {}, "Share through a repository"),
+        h("p", {}, "Writes the recipe into the repository for you to commit. Its schedule, its runs and the session it came from stay here."),
+        h("div", { class: "newterm wide" }, input, h("button", { class: "btn", type: "button", id: "share-look", onclick: () => void look() }, "Show the file")),
+      ),
+      preview
+        ? h(
+            "div",
+            { class: "fld", id: "share-preview" },
+            h("p", { class: "mono c3 fpath" }, preview.path),
+            preview.personal.length ? h("p", { class: "flat warn", id: "share-personal" }, "It names your home folder, which others will see and won't have: ", h("span", { class: "mono" }, preview.personal.map((l) => l.trim()).join(" ")), " Edit the recipe first if that matters.") : null,
+            preview.same ? h("p", { class: "flat c2" }, "That file already has this recipe.") : preview.replaces !== null ? h("p", { class: "flat c2" }, "It replaces the file there now:") : null,
+            preview.replaces !== null ? diffBlock(preview.replaces.trimEnd().split("\n"), preview.text.trimEnd().split("\n")) : h("pre", { class: "code" }, preview.text),
+          )
+        : null,
+      h(
+        "div",
+        { class: "pfoot" },
+        h("span", { class: "grow" }),
+        h("button", { class: "btn", type: "button", onclick: () => ((this.mode = "view"), (this.error = null), this.render()) }, "Cancel"),
+        h("button", { class: "btn primary", type: "button", id: "share-write", disabled: !preview || preview.same, onclick: () => this.share.preview && write(this.share.preview) }, "Write the file"),
       ),
     ];
   }

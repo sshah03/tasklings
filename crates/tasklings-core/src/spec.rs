@@ -58,6 +58,36 @@ pub struct Taskling {
     pub look: Option<Look>,
 }
 
+impl Taskling {
+    /// The recipe itself, as others get it: without what is only true where
+    /// it was hatched (its version there, the turns its rules came from) and
+    /// without its look, which each library keeps its own.
+    pub fn shared(&self) -> Taskling {
+        let mut t = self.clone();
+        t.version = 1;
+        t.look = None;
+        for rule in &mut t.rules {
+            rule.learned_from = None;
+        }
+        t
+    }
+}
+
+/// The first character in `text` that a reader wouldn't see: controls, and
+/// Unicode that is invisible or reorders the text around it. Someone else's
+/// recipe could hide instructions in them.
+pub fn hidden_char(text: &str) -> Option<char> {
+    text.chars().find(|c| {
+        (c.is_control() && !matches!(c, '\n' | '\t'))
+            || matches!(c,
+                '\u{00AD}' | '\u{034F}' | '\u{061C}' | '\u{115F}' | '\u{1160}'
+                | '\u{17B4}' | '\u{17B5}' | '\u{180B}'..='\u{180F}'
+                | '\u{200B}'..='\u{200F}' | '\u{2028}'..='\u{202E}'
+                | '\u{2060}'..='\u{206F}' | '\u{3164}' | '\u{FEFF}' | '\u{FFA0}'
+                | '\u{FFF9}'..='\u{FFFB}' | '\u{E0000}'..='\u{E0FFF}')
+    })
+}
+
 /// How a run publishes an approved commit, learned from how the user did it
 /// in the session.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -286,9 +316,9 @@ pub enum Problem {
     /// would write it.
     BrowserSite(String),
     /// Actions allowed with no site to do them on.
+    BrowserActionsWithoutSites,
     /// Not something that can be a model's name.
     Model(String),
-    BrowserActionsWithoutSites,
 }
 
 impl fmt::Display for Problem {
@@ -846,6 +876,25 @@ pub fn changed_sections(old: &Taskling, new: &Taskling) -> Vec<Section> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn hidden_characters_are_found_and_ordinary_text_is_not() {
+        use super::hidden_char;
+        assert_eq!(
+            hidden_char("Rien à signaler.\n\tÇa va: 日本語, ✅ ❤\u{FE0F}"),
+            None
+        );
+        for c in [
+            '\u{200B}',
+            '\u{202E}',
+            '\u{E0041}',
+            '\u{E0101}',
+            '\u{1B}',
+            '\r',
+        ] {
+            assert_eq!(hidden_char(&format!("Run the tests{c}.")), Some(c));
+        }
+    }
+
     #[test]
     fn a_proposal_may_tighten_a_recipe_but_never_loosen_it() {
         use super::{Checkpoint, Loosening, Show, Taskling, loosens};

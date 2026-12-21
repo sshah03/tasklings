@@ -54,6 +54,13 @@ pub(super) fn load(state: &State, name: &str) -> Result<Taskling, ErrorKind> {
     Ok(taskling)
 }
 
+/// Whether a skill called `name` is in a folder exports go to, whoever made it.
+pub(super) fn skill_exists(state: &State, name: &str) -> bool {
+    [Root::ClaudeSkills, Root::AgentsSkills]
+        .iter()
+        .any(|&root| store::export_root(&state.home, root).join(name).exists())
+}
+
 /// The comment lines at the top of the current spec ("Hatched by … from
 /// session …"), kept when the spec is rewritten.
 fn header(state: &State, name: &str) -> Result<String, ErrorKind> {
@@ -313,6 +320,8 @@ pub fn get(state: &State, name: &str) -> Result<Value, ErrorKind> {
     Ok(json!({
         "taskling": taskling,
         "source": source_of(state, name),
+        // The repository it was added from, if it wasn't hatched here.
+        "added_from": super::shared::added_from(state, name),
         "history": history(state, name, &taskling)?,
         "paused": paused(state, name),
         "stats": stats(&records, runs::now_ms()),
@@ -357,7 +366,7 @@ pub fn rollback(state: &mut State, name: &str, to: u32, version: u32) -> Result<
 /// Writes `taskling` as the spec and regenerates its exports. The spec is
 /// the source of truth: if exporting fails, the save still stands and the
 /// result says what went wrong (`tasklings compile` finishes the job).
-fn install(state: &State, taskling: &Taskling) -> Result<Value, ErrorKind> {
+pub(super) fn install(state: &State, taskling: &Taskling) -> Result<Value, ErrorKind> {
     let path = store::taskling_path(&state.base, &taskling.name);
     let text = toml::to_string_pretty(taskling).map_err(failed)?;
     let header = header(state, &taskling.name)?;

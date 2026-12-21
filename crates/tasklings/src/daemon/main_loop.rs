@@ -8,7 +8,7 @@ use tokio::sync::mpsc;
 
 use super::protocol::{self, Call, ErrorKind};
 use super::state::{Client, ClientId, State};
-use super::{automation, hatches, replay, runs, sessions, settings, tasklings, teach};
+use super::{automation, hatches, replay, runs, sessions, settings, shared, tasklings, teach};
 
 /// How often the loop checks tmux and the traces. The hook can't tell the
 /// daemon anything (it must never block a session), so the daemon looks.
@@ -565,6 +565,16 @@ pub fn handle(state: &mut State, client: ClientId, call: Call) -> Result<Value, 
             }
             Ok(started)
         }
+        Call::ShareList => shared::list(state),
+        Call::ShareGet { repo, name } => shared::get(state, &repo, &name),
+        Call::ShareAdd { repo, name, text } => shared::add(state, &repo, &name, &text),
+        Call::SharePreview { name, repo } => shared::preview(state, &name, &repo),
+        Call::ShareWrite {
+            name,
+            repo,
+            text,
+            replaces,
+        } => shared::write(state, &name, &repo, &text, replaces.as_deref()),
         Call::TeachApply { name, id } => teach::apply(state, &name, &id),
         Call::TeachDismiss { name, id } => teach::dismiss(state, &name, &id),
         Call::AutomationSet {

@@ -1,0 +1,10 @@
+{
+  "id": 62,
+  "jsonrpc": "2.0",
+  "method": "share.add",
+  "params": {
+    "name": "fix-tests",
+    "repo": "/Users/me/project",
+    "text": "format = 1\nname = \"fix-tests\"\n"
+  }
+}

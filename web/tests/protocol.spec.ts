@@ -181,6 +181,16 @@ test("library messages match the TS types", () => {
     if (g.stage === "ready") expect(g.proposed.name).toBe(t.name);
     if (g.stage === "refused") expect(g.loosens[0].kind).toBe("never_command_removed");
   }
+  const shared: Methods["share.list"]["result"] = load("share.list.result.json").result;
+  expect(shared.shared.map((s) => ("problem" in s ? "problem" : s.standing))).toEqual(["update", "problem"]);
+  const look: Methods["share.get"]["result"] = load("share.get.result.json").result;
+  expect(look.current?.edited).toBe(true);
+  expect(look.changes).toEqual(["rules"]);
+  const take: Methods["share.add"]["params"] = load("share.add.request.json").params;
+  expect(take.text).toBe(look.text);
+  const preview: Methods["share.preview"]["result"] = load("share.preview.result.json").result;
+  const put: Methods["share.write"]["params"] = load("share.write.request.json").params;
+  expect([put.text, put.replaces]).toEqual([preview.text, preview.replaces]);
   const teach: Methods["teach.start"]["params"] = load("teach.start.request.json").params;
   expect(typeof teach.session).toBe("string");
   expect(load("teach.start.result.json").result.id).toBe(full.suggestions[0].id);

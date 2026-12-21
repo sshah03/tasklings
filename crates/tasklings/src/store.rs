@@ -282,6 +282,11 @@ pub fn taskling_source_path(base: &Path, name: &str) -> PathBuf {
     taskling_path(base, name).with_file_name("source.json")
 }
 
+/// `tasklings/<name>/shared.json`: the repositories it's shared through.
+pub fn taskling_shared_path(base: &Path, name: &str) -> PathBuf {
+    taskling_path(base, name).with_file_name("shared.json")
+}
+
 /// `drafts/<session>/`: what each distiller pass returned for a session.
 pub fn draft_dir(base: &Path, session: &str) -> PathBuf {
     let trace = trace_path(base, session);
