@@ -7,7 +7,7 @@ import { defaultLook, drawn, safeLook } from "../common/mascot.js";
 import type { Look } from "../common/mascot.js";
 import type { Automation, Browser, ExportFile, Fire, SessionEntry, When, Loosening, Methods, Place, Publish, Section, Slot, StartedBy, Taskling, Unclean, Weekday } from "../common/protocol.js";
 import type { Daemon } from "../rpc.js";
-import { h, paragraph, svg } from "./elements.js";
+import { h, paragraph, patchLines, svg } from "./elements.js";
 import type { Child } from "./elements.js";
 import { ago, dollars, lastRun, recentRuns, RESULT } from "./home.js";
 import { lookPicks, mascot } from "./look.js";
@@ -156,7 +156,7 @@ function onceText(once: { date: string; at: string }): string {
   return `${day} at ${once.at}`;
 }
 /** How a run started, when not by hand. */
-const STARTED: Record<StartedBy, string> = { manual: "by hand", test: "test run", schedule: "scheduled", event: "on a CI failure" };
+const STARTED: Record<StartedBy, string> = { manual: "by hand", test: "test run", replay: "replay", schedule: "scheduled", event: "on a CI failure" };
 /** Why a run wasn't clean, in a few words. */
 const UNCLEAN: Record<Unclean, string> = {
   not_published: "Not published or marked done",
@@ -328,7 +328,7 @@ const ON_DISK: Record<ExportFile["on_disk"], string> = {
   missing: "Not written yet",
   unreadable: "Can't be read",
 };
-type Mode = "view" | "run" | "edit" | "look" | "remove" | "automate";
+type Mode = "view" | "run" | "compare" | "edit" | "look" | "remove" | "automate";
 
 const MAC = /Mac|iPhone|iPad/.test(navigator.platform);
 
@@ -357,7 +357,11 @@ export class TasklingPage {
   private warning: string | null = null;
   private dead = false;
   /** The Run form, kept across renders so typing isn't lost. */
-  private runForm = { repo: "", base: "", inputs: {} as Record<string, string>, note: "", test: false };
+  private runForm = { repo: "", base: "", inputs: {} as Record<string, string>, note: "", test: false, replay: false };
+  /** What a replay would start from, asked for when it's picked; or why there can't be one. */
+  private origin: Methods["taskling.origin"]["result"] | { problem: string } | null = null;
+  /** The replay being compared with its session, and the answer. */
+  private compared: { id: string; got: Methods["run.compare"]["result"] | null } | null = null;
   private starting = false;
   /** Run was asked for before the spec had loaded. */
   private runWhenLoaded = false;
@@ -516,6 +520,8 @@ export class TasklingPage {
               ? this.removeView(t)
               : this.mode === "automate"
                 ? this.automateView(t)
+                : this.mode === "compare"
+                ? this.compareView()
                 : this.recipeView(t);
         // A live update rebuilds the page: keep where the user was reading and
     // what they were on.
@@ -1156,6 +1162,9 @@ export class TasklingPage {
                 h(
                   "td",
                   { class: "act" },
+                  r.started_by === "replay" && r.result !== "running" && r.result !== "failed"
+                    ? h("button", { class: "btn", type: "button", "data-compare": r.id, disabled: this.mode !== "view", onclick: () => this.compare(r.id) }, "Compare")
+                    : null,
                   // A finished run you corrected: what you changed can become the recipe's.
                   r.session && r.unclean?.some((u) => CORRECTED.includes(u))
                     ? h("button", { class: "btn", type: "button", "data-teach": r.id, disabled: this.mode !== "view", onclick: () => this.teach(r.session!) }, "Teach")
@@ -1173,6 +1182,7 @@ export class TasklingPage {
   /** `test`: the hatch flow's Test run, counted apart from runs by hand. */
   startRun(test = false): void {
     this.runForm.test = test;
+    this.runForm.replay = false;
     if (!this.got) {
       this.runWhenLoaded = true;
       return;
@@ -1204,9 +1214,12 @@ export class TasklingPage {
       const inputs = Object.fromEntries(Object.entries(form.inputs).filter(([, v]) => v.trim() !== ""));
       // `form.repo` is the folder it works in, for either kind.
       const where = folder ? { folder: form.repo.trim() } : { repo: form.repo.trim(), ...(form.base.trim() ? { base: form.base.trim() } : {}) };
+      const rest = form.replay
+        ? { started_by: "replay" as const }
+        : { ...where, ...(form.note.trim() ? { note: form.note.trim() } : {}), started_by: form.test ? ("test" as const) : ("manual" as const) };
       this.daemon
         // The version on screen: a run of a recipe edited elsewhere meanwhile is refused.
-        .call("run.start", { taskling: t.name, ...where, inputs, ...(form.note.trim() ? { note: form.note.trim() } : {}), version: t.version, started_by: form.test ? "test" : "manual" })
+        .call("run.start", { taskling: t.name, inputs, version: t.version, ...rest })
         .then((started) => {
           this.mode = "view";
           form.note = "";
@@ -1231,7 +1244,9 @@ export class TasklingPage {
               {},
               `Runs in a new terminal, in the folder below. Each run writes in a new folder of its own there, like ${t.name}-${stamp(new Date())}, and asks you before editing files anywhere else. The first time, Claude Code asks whether you trust the folder.`,
             )
-          : h(
+          : form.replay
+            ? h("p", {}, "Runs in its own worktree, in a new terminal. Nothing is published. When it's done, its page compares what it did with what your session did.")
+            : h(
               "p",
               {},
               `Runs in its own worktree and branch, in a new terminal. Tasklings publishes its work only after you approve the commit, ${t.publish === "branch" ? "straight onto the branch it started from" : "as a draft pull request"}.`,
@@ -1240,14 +1255,17 @@ export class TasklingPage {
       t.tools.browser?.sites.length
         ? h("p", { class: "flat c2", id: "run-browser" }, `Uses your Chrome on ${t.tools.browser.sites.join(", ")}: keep Chrome open with Claude in Chrome connected, and stay nearby, as it may ask you things.`)
         : null,
+      folder || !this.got?.source ? null : this.startFrom(t.name),
       folder
         ? field("Folder", "run-folder", form.repo, "/path/to/a/folder", (v) => (form.repo = v))
-        : field("Repository folder", "run-repo", form.repo, "/path/to/your/repo", (v) => (form.repo = v)),
-      folder ? null : field("Start from branch", "run-base", form.base, "the repository's current branch", (v) => (form.base = v)),
+        : form.replay
+          ? null
+          : field("Repository folder", "run-repo", form.repo, "/path/to/your/repo", (v) => (form.repo = v)),
+      folder || form.replay ? null : field("Start from branch", "run-base", form.base, "the repository's current branch", (v) => (form.base = v)),
       ...(t.inputs ?? []).map((input) =>
         field(input.name, `run-input-${input.name}`, form.inputs[input.name] ?? "", inputHint(input), (v) => (form.inputs[input.name] = v)),
       ),
-      (() => {
+      form.replay ? null : (() => {
         const note = h("textarea", { id: "run-note", rows: "3", maxlength: String(NOTE_MAX), placeholder: "Optional. Why you're running it, or anything to do differently this time.", oninput: (e) => (form.note = (e.target as HTMLTextAreaElement).value) }) as HTMLTextAreaElement;
         note.value = form.note;
         return h("label", { class: "fld" }, h("span", { class: "c3" }, "Note for this run"), note, h("span", { class: "c3 small" }, "Added to what Claude reads after the recipe."));
@@ -1257,8 +1275,111 @@ export class TasklingPage {
         { class: "pfoot" },
         h("span", { class: "grow" }),
         h("button", { class: "btn", type: "button", onclick: () => ((this.mode = "view"), (this.error = null), this.render()) }, "Cancel"),
-        h("button", { class: "btn primary", type: "button", id: "start-run", disabled: this.starting, onclick: start }, this.starting ? "Starting…" : "Start run"),
+        h("button", { class: "btn primary", type: "button", id: "start-run", disabled: this.starting || (form.replay && !(this.origin && "start" in this.origin)), onclick: start }, this.starting ? "Starting…" : form.replay ? "Start replay" : "Start run"),
       ),
+    ];
+  }
+
+  /** Where a run starts: a branch as it is now, or where the session it was
+   * hatched from did. */
+  private startFrom(name: string): HTMLElement {
+    const form = this.runForm;
+    const pick = (replay: boolean) => {
+      form.replay = replay;
+      this.error = null;
+      if (replay && !this.origin)
+        this.daemon
+          .call("taskling.origin", { name })
+          .then((got) => (this.origin = got))
+          .catch((error: Error) => (this.origin = { problem: error.message }))
+          .finally(() => this.render());
+      this.render();
+    };
+    const option = (replay: boolean, id: string, label: string) =>
+      h("label", { class: "check" }, h("input", { type: "radio", name: "run-from", id, checked: form.replay === replay, onchange: () => pick(replay) }), label);
+    const o = this.origin;
+    return h(
+      "div",
+      { class: "fld", role: "radiogroup", "aria-label": "Start from" },
+      h("span", { class: "c3" }, "Start from"),
+      option(false, "from-branch", "A branch, as it is now"),
+      option(true, "from-session", "Where your session started, to compare the two"),
+      !form.replay
+        ? null
+        : !o
+          ? h("p", { class: "c3 small" }, "Finding the commit…")
+          : "problem" in o
+            ? h("p", { class: "note bad", role: "alert" }, `Can't replay it: ${o.problem}.`)
+            : h(
+                "p",
+                { class: "c2 small", id: "origin" },
+                h("code", {}, o.start.slice(0, 7)),
+                ` “${o.subject}” in ${o.repo}, ${ago(o.started_ms)}. Changes you hadn't committed then aren't included.`,
+                o.committed ? null : " Your session committed nothing, so you'll only see what the replay did.",
+              ),
+    );
+  }
+
+  /** Opens a replay beside the session it repeats. */
+  private compare(id: string): void {
+    this.compared = { id, got: null };
+    this.mode = "compare";
+    this.error = null;
+    this.render();
+    this.daemon
+      .call("run.compare", { id })
+      .then((got) => {
+        if (this.compared?.id === id) this.compared.got = got;
+      })
+      .catch((error: Error) => {
+        this.error = error.message;
+        this.mode = "view";
+      })
+      .finally(() => this.render());
+  }
+
+  private compareView(): Child[] {
+    const got = this.compared?.got;
+    const back = h("div", { class: "pfoot" }, h("span", { class: "grow" }), h("button", { class: "btn", type: "button", id: "compare-close", onclick: () => ((this.mode = "view"), this.render()) }, "Close"));
+    if (!got) return [h("h2", {}, "Replay and session"), h("p", { class: "c3" }, "Comparing…"), back];
+    const theirs = got.session?.files ?? [];
+    const files = [...new Set([...theirs, ...got.replay.files])].sort();
+    const mark = (there: boolean) => h("td", { class: there ? "ok" : "c3" }, there ? "Changed" : "—");
+    const same = got.session !== null && got.patch === "";
+    return [
+      h(
+        "section",
+        { id: "compare" },
+        h("h2", {}, "Replay and session"),
+        h("p", { class: "flat c2" }, "Both started from ", h("code", {}, got.start.slice(0, 7)), ` “${got.subject}”.`),
+        got.replay.uncommitted ? h("p", { class: "note" }, "The replay left changes it didn't commit; they aren't counted here.") : null,
+        files.length
+          ? h(
+              "div",
+              { class: "tbl" },
+              h(
+                "table",
+                {},
+                h("thead", {}, h("tr", {}, h("th", {}, "File"), got.session ? h("th", {}, "Your session") : null, h("th", {}, "Replay"))),
+                h("tbody", {}, ...files.map((f) => h("tr", {}, h("td", { class: "mono" }, f), got.session ? mark(theirs.includes(f)) : null, mark(got.replay.files.includes(f))))),
+              ),
+            )
+          : h("p", { class: "flat c2" }, "Neither committed a change."),
+      ),
+      same
+        ? files.length
+          ? h("p", { class: "flat ok", id: "compare-same" }, "They ended with exactly the same files.")
+          : null
+        : got.patch === ""
+          ? null
+          : h(
+              "section",
+              {},
+              h("h2", {}, got.session ? "Where they differ" : "What the replay changed"),
+              got.session ? h("p", { class: "flat c2" }, "Lines marked − are only in your session's result, + only in the replay's. Different wording can be fine; a missing file or step usually isn't.") : null,
+              h("pre", { class: "diff" }, ...patchLines(got.patch), got.truncated ? "\n… (cut short)" : ""),
+            ),
+      back,
     ];
   }
 

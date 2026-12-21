@@ -302,3 +302,59 @@ test("a run's row in the list stops and removes it", async ({ page }) => {
   expect(JSON.parse(tasklings("rpc", "run.list")).runs).toEqual([]);
   expect(existsSync(run.worktree)).toBe(false);
 });
+
+test("a replay starts where the session did, and its page compares the two", async ({ page }) => {
+  // The session the taskling came from: one prompt, one commit. The user
+  // committed more since.
+  const at = (seconds: number, ...args: string[]) =>
+    execFileSync("git", ["-C", repo, ...args], { env: { ...env, GIT_COMMITTER_DATE: `@${seconds} +0000` }, encoding: "utf8" });
+  const now = Math.floor(Date.now() / 1000);
+  const session = "0b5f1c9e-6f0b-4d1c-9a55-6f2f3c1d7e10";
+  const start = git(repo, "rev-parse", "HEAD");
+  const line = (seconds: number, name: string) =>
+    JSON.stringify({ v: 1, ts_ms: seconds * 1000, event: { session_id: session, hook_event_name: name, prompt_id: "p1", prompt: "Fix the total", cwd: repo } }) + "\n";
+  for (const [after, file, text] of [[20, "pricing.py", "total = price * quantity\n"], [20, "CHANGELOG.md", "- Fix the total\n"], [40, "later.txt", "later\n"]] as const) {
+    writeFileSync(join(repo, file), text);
+    at(now + after, "add", ".");
+    at(now + after, "commit", "--quiet", "-m", `Change ${file}`);
+  }
+  mkdirSync(join(home, "traces"), { recursive: true });
+  writeFileSync(join(home, `traces/${session}.jsonl`), line(now + 10, "UserPromptSubmit") + line(now + 30, "Stop"));
+  // An earlier test may have removed the taskling.
+  mkdirSync(join(home, "tasklings/greenlight"), { recursive: true });
+  copyFileSync(SPEC, join(home, "tasklings/greenlight/taskling.toml"));
+  writeFileSync(join(home, "tasklings/greenlight/source.json"), JSON.stringify({ session, from: 1, to: 1 }));
+
+  tasklings("rpc", "daemon.status");
+  const { port, token } = JSON.parse(readFileSync(join(home, "daemon.json"), "utf8"));
+  await page.goto(`http://127.0.0.1:${port}/#t=${token}`);
+  await page.locator('.session.taskling[data-name="greenlight"]').click();
+  await page.locator("#run").click();
+  await expect(page.locator("#from-branch")).toBeChecked();
+  await page.locator("#from-session").check();
+  await expect(page.locator("#origin")).toContainText(start.slice(0, 7));
+  await expect(page.locator("#run-repo")).toHaveCount(0);
+  await expect(page.locator("#run-note")).toHaveCount(0);
+  if (process.env.SHOTS) await page.screenshot({ path: join(process.env.SHOTS, "20-replay-form.png") });
+  await page.locator("#start-run").click();
+  await expect(page.locator(".bar .meta")).toHaveText(/^tl\/greenlight\//);
+  const run = JSON.parse(tasklings("rpc", "run.list")).runs.find((r: { started_by: string }) => r.started_by === "replay");
+  await expect.poll(() => JSON.parse(tasklings("rpc", "run.get", JSON.stringify({ id: run.id }))).status).toBe("running");
+  expect(git(run.worktree, "rev-parse", "HEAD")).toBe(start);
+
+  // It makes the same fix, and forgets the changelog.
+  writeFileSync(join(run.worktree, "pricing.py"), "total = price * quantity\n");
+  git(run.worktree, "add", ".");
+  git(run.worktree, "commit", "--quiet", "-m", "Fix the total");
+  await page.locator("#stop-run").click();
+  await page.locator('.session.taskling[data-name="greenlight"]').click();
+  await page.locator(`[data-compare="${run.id}"]`).click();
+  const table = page.locator("#compare tbody tr");
+  await expect(table).toHaveCount(2);
+  await expect(table.filter({ hasText: "CHANGELOG.md" }).locator("td")).toHaveText(["CHANGELOG.md", "Changed", "—"]);
+  await expect(table.filter({ hasText: "pricing.py" }).locator("td")).toHaveText(["pricing.py", "Changed", "Changed"]);
+  await expect(page.locator("pre.diff .d", { hasText: "- Fix the total" })).toBeVisible();
+  if (process.env.SHOTS) await page.screenshot({ path: join(process.env.SHOTS, "21-compare.png") });
+  await page.locator("#compare-close").click();
+  await expect(page.locator("#runs")).toContainText("replay");
+});

@@ -279,6 +279,16 @@ test("checkpoint messages match the TS types", () => {
   expect(diff.commits[0].before_run).toBe(false);
   expect(typeof diff.from).toBe("string");
   expect(diff.total_commits).toBeGreaterThanOrEqual(diff.commits.length);
+  const origin: Methods["taskling.origin"]["result"] = load("taskling.origin.result.json").result;
+  expect(origin.start).toMatch(/^[0-9a-f]{40}$/);
+  expect(typeof origin.committed).toBe("boolean");
+  const replay: Methods["run.start"]["params"] = load("run.start.replay.request.json").params;
+  expect(replay.started_by).toBe("replay");
+  expect(replay.repo).toBeUndefined();
+  const compared: Methods["run.compare"]["result"] = load("run.compare.result.json").result;
+  expect(compared.session!.files).toContain("CHANGELOG.md");
+  expect(compared.replay.files).toEqual(["pricing.py"]);
+  expect(typeof compared.replay.uncommitted).toBe("boolean");
   expect(load("error.needs-force.json").error.code).toBe(ERRORS.needsForce);
   expect(diff.patch).toContain("+Note");
   expect(typeof diff.truncated).toBe("boolean");

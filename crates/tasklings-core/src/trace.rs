@@ -379,6 +379,46 @@ enum Record {
     Refused(Refusal),
 }
 
+/// When and where some of a session's turns ran.
+#[derive(Debug, PartialEq, Eq)]
+pub struct Span {
+    /// The first turn's first event.
+    pub start_ms: u64,
+    /// The last turn's last event.
+    pub end_ms: u64,
+    /// Where the first turn started.
+    pub cwd: String,
+}
+
+/// The span of turns `from` to `to` (1-based, inclusive), if they're in the
+/// trace and say where they ran.
+pub fn span(text: &str, from: usize, to: usize) -> Option<Span> {
+    let session = read(text);
+    let ids: Vec<&str> = session
+        .turns
+        .iter()
+        .filter(|t| (from..=to).contains(&t.number))
+        .map(|t| t.prompt_id.as_str())
+        .collect();
+    let mut events: Vec<(u64, Value)> = text
+        .lines()
+        .filter_map(|line| serde_json::from_str::<Value>(line).ok())
+        .filter(|v| {
+            v["event"]["prompt_id"]
+                .as_str()
+                .is_some_and(|id| ids.contains(&id))
+        })
+        .filter_map(|mut v| Some((v["ts_ms"].as_u64()?, v["event"].take())))
+        .collect();
+    events.sort_by_key(|(ts, _)| *ts);
+    let cwd = events.iter().find_map(|(_, e)| e["cwd"].as_str());
+    Some(Span {
+        start_ms: events.first()?.0,
+        end_ms: events.last()?.0,
+        cwd: cwd.or(session.cwd.as_deref())?.to_owned(),
+    })
+}
+
 /// Reads a trace file's contents. Lines are put in time order, because
 /// parallel tool calls can append out of order.
 pub fn read(text: &str) -> Session {

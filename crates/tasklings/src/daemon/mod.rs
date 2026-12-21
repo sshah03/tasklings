@@ -9,6 +9,7 @@ mod hatches;
 mod main_loop;
 pub mod protocol;
 mod publish;
+mod replay;
 mod runs;
 mod sessions;
 mod settings;

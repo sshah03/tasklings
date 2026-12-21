@@ -1,0 +1,11 @@
+{
+  "id": 45,
+  "jsonrpc": "2.0",
+  "result": {
+    "committed": true,
+    "repo": "/Users/me/project",
+    "start": "1f0c6a3d2b8e4f5a6b7c8d9e0f1a2b3c4d5e6f7a",
+    "started_ms": 1763460000000,
+    "subject": "Add the pricing table"
+  }
+}

@@ -6,7 +6,7 @@ import { drawn, defaultLook, safeLook } from "../common/mascot.js";
 import { ERRORS } from "../common/protocol.js";
 import type { Hatch, Methods, Run, SessionEntry, TasklingRow } from "../common/protocol.js";
 import { Daemon, DaemonError } from "../rpc.js";
-import { h } from "./elements.js";
+import { h, patchLines } from "./elements.js";
 import type { Child } from "./elements.js";
 import { HatchFlow } from "./hatch.js";
 import { mascot } from "./look.js";
@@ -672,20 +672,6 @@ function approveLabel(run: Run, pr: boolean): string {
 
 /** The card above a run's terminal: everything that would be published, the
  * agent's account of it, and the decision. */
-/** A unified patch, its added and removed lines coloured and git's own
- * lines dimmed. */
-function patchLines(patch: string): (HTMLElement | string)[] {
-  return patch.split(/(?<=\n)/).map((line) =>
-    line.startsWith("+++") || line.startsWith("---") || line.startsWith("diff --git") || line.startsWith("index ") || line.startsWith("@@")
-      ? h("span", { class: "k" }, line)
-      : line.startsWith("+")
-        ? h("span", { class: "a" }, line)
-        : line.startsWith("-")
-          ? h("span", { class: "d" }, line)
-          : line,
-  );
-}
-
 function checkpointCard(run: Run): HTMLElement | null {
   const c = run.checkpoint;
   if (!c) return null;

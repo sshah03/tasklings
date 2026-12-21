@@ -8,7 +8,7 @@ use tokio::sync::mpsc;
 
 use super::protocol::{self, Call, ErrorKind};
 use super::state::{Client, ClientId, State};
-use super::{automation, hatches, runs, sessions, settings, tasklings, teach};
+use super::{automation, hatches, replay, runs, sessions, settings, tasklings, teach};
 
 /// How often the loop checks tmux and the traces. The hook can't tell the
 /// daemon anything (it must never block a session), so the daemon looks.
@@ -541,6 +541,7 @@ pub fn handle(state: &mut State, client: ClientId, call: Call) -> Result<Value, 
         Call::HatchDiscard { id } => hatches::discard(state, &id),
         Call::TasklingList => tasklings::list(state),
         Call::TasklingGet { name } => tasklings::get(state, &name),
+        Call::TasklingOrigin { name } => replay::shown(state, &name),
         Call::TasklingSave { name, taskling } => tasklings::save(state, &name, taskling),
         Call::TasklingLook { name, look } => tasklings::look(state, &name, look),
         Call::TasklingRemove { name } => {
@@ -601,6 +602,7 @@ pub fn handle(state: &mut State, client: ClientId, call: Call) -> Result<Value, 
         Call::RunApprove { id, oid, from, to } => runs::approve(state, &id, &oid, &from, &to),
         Call::RunReject { id, oid, reason } => runs::reject(state, &id, &oid, reason.as_deref()),
         Call::RunDiff { id } => runs::diff(state, &id),
+        Call::RunCompare { id } => replay::compare(state, &id),
         Call::RunRemove { id, force } => runs::remove(state, &id, force),
         Call::RunCheckpoint { .. } => unreachable!("run.checkpoint is handled before `handle`"),
     }

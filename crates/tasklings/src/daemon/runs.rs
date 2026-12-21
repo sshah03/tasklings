@@ -24,6 +24,7 @@ use tasklings_core::spec::{Actions, Engine, Place, Publish, Taskling};
 use tasklings_core::trace;
 
 use super::protocol::ErrorKind;
+use super::replay::Replay;
 use super::state::State;
 use super::{publish, tasklings};
 use crate::store::{self, RunFile};
@@ -229,6 +230,9 @@ pub struct Run {
     /// (`read_costs`). Absent when that isn't known, never a guess.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cost_usd: Option<f64>,
+    /// A replay (`StartedBy::Replay`): the session's start and result.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub replay: Option<Replay>,
 }
 
 /// When and why Tasklings closed a run nobody was watching.
@@ -290,7 +294,7 @@ fn repo_only(run: &Run) -> Result<(), ErrorKind> {
     }
 }
 
-/// How a run started. Clients may only say `Manual` or `Test`; the daemon's
+/// How a run started. Clients may only say `Manual`, `Test` or `Replay`; the daemon's
 /// automation sets the others.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -299,6 +303,8 @@ pub enum StartedBy {
     Manual,
     /// The hatch flow's Test run.
     Test,
+    /// From where the session it was hatched from started (`replay`).
+    Replay,
     Schedule,
     /// A required check failed on one of the user's pull requests.
     Event,
@@ -851,7 +857,24 @@ pub fn start(state: &mut State, name: &str, start: Start<'_>) -> Result<Value, E
             settings_path.display()
         )));
     }
-    let repo = match (taskling.place, repo, folder) {
+    let origin = match started_by {
+        StartedBy::Replay => {
+            if taskling.place == Place::Folder {
+                return Err(invalid(format!(
+                    "{name} works in a folder, and nothing recorded what was in it then, so it can't be replayed"
+                )));
+            }
+            if repo.is_some() || folder.is_some() || base.is_some() || !note.is_empty() {
+                return Err(invalid(
+                    "a replay repeats the session: it takes no `repo`, `folder`, `base` or `note`",
+                ));
+            }
+            Some(super::replay::origin(state, name)?)
+        }
+        _ => None,
+    };
+    let origin_repo = origin.as_ref().map(|o| o.repo.display().to_string());
+    let repo = match (taskling.place, repo.or(origin_repo.as_deref()), folder) {
         (Place::Folder, None, Some(folder)) if base.is_none() && at.is_none() => {
             return start_in_folder(state, name, taskling, folder, Start { note, ..start }, user);
         }
@@ -877,68 +900,10 @@ pub fn start(state: &mut State, name: &str, start: Start<'_>) -> Result<Value, E
     let top = git::run(repo, &["rev-parse", "--show-toplevel"])
         .map_err(|_| invalid(format!("{} isn't in a git repository", repo.display())))?;
     let top = PathBuf::from(top);
-    let base = match base {
-        Some(base) => base.to_owned(),
-        None => git::run(&top, &["symbolic-ref", "--quiet", "--short", "HEAD"]).map_err(|_| {
-            invalid("the repository is on a detached HEAD; say which branch to start from")
-        })?,
-    };
-    // A branch, named exactly: the pull request needs one to target, and the
-    // check that the agent isn't publishing the base means nothing for a
-    // tag, a commit or an expression like `main~1`.
-    let exact = git::command(&top)
-        .args([
-            "show-ref",
-            "--verify",
-            "--quiet",
-            &format!("refs/heads/{base}"),
-        ])
-        .status()
-        .map_err(|e| failed(e.into()))?;
-    if !exact.success() {
-        return Err(invalid(format!(
-            "{base} isn't a local branch; start from a branch"
-        )));
-    }
-    let base_oid = git::run(
-        &top,
-        &[
-            "rev-parse",
-            "--verify",
-            "--quiet",
-            &format!("refs/heads/{base}^{{commit}}"),
-        ],
-    )
-    .map_err(|_| invalid(format!("{base} isn't a local branch; start from a branch")))?;
-    let remote = push_remote(&top, &base).map_err(failed)?;
-    // Pinned (a CI event: the commit whose checks failed): the local branch
-    // must be exactly there, and the run starts there, nowhere else.
-    if let Some(at) = at
-        && base_oid != at
-    {
-        return Err(invalid(format!(
-            "{base} is no longer at {at}; it moved since the check failed"
-        )));
-    }
-    // A taskling that publishes straight onto the base builds on what's
-    // published: if the local base is only behind the remote's copy (as it
-    // is after an earlier run published onto it), start from that copy.
-    let base_oid = match (&remote, taskling.publish) {
-        _ if at.is_some() => base_oid,
-        (Some(r), Publish::Branch) => {
-            let tracking = format!("refs/remotes/{}/{base}", r.name);
-            let ahead = git::exists(&top, &tracking).map_err(failed)?
-                && git::command(&top)
-                    .args(["merge-base", "--is-ancestor", &base_oid, &tracking])
-                    .status()
-                    .is_ok_and(|s| s.success());
-            if ahead {
-                git::run(&top, &["rev-parse", &tracking]).map_err(failed)?
-            } else {
-                base_oid
-            }
-        }
-        _ => base_oid,
+    // A replay has no remote: nothing of it is ever published.
+    let (base, base_oid, remote) = match &origin {
+        Some(o) => (o.base.clone(), o.replay.start.clone(), None),
+        None => starting_point(&top, base, at, taskling.publish)?,
     };
     let url_config = git::config_matching(&top, r"^url\.").map_err(failed)?;
 
@@ -991,6 +956,7 @@ pub fn start(state: &mut State, name: &str, start: Start<'_>) -> Result<Value, E
         traced: true,
         last_published_ms: None,
         folder: None,
+        replay: origin.map(|o| o.replay),
     };
     // The launch line first: the sidebar lists the run's terminal (and a
     // start that fails says so there) from the moment it exists.
@@ -1034,6 +1000,79 @@ pub fn start(state: &mut State, name: &str, start: Start<'_>) -> Result<Value, E
         });
     });
     Ok(json!({ "id": id, "session": session, "branch": run.branch, "worktree": run.worktree }))
+}
+
+/// The branch a run starts from, its commit, and where its work would go.
+fn starting_point(
+    top: &Path,
+    base: Option<&str>,
+    at: Option<&str>,
+    publish: Publish,
+) -> Result<(String, String, Option<Remote>), ErrorKind> {
+    let base = match base {
+        Some(base) => base.to_owned(),
+        None => git::run(top, &["symbolic-ref", "--quiet", "--short", "HEAD"]).map_err(|_| {
+            invalid("the repository is on a detached HEAD; say which branch to start from")
+        })?,
+    };
+    // A branch, named exactly: the pull request needs one to target, and the
+    // check that the agent isn't publishing the base means nothing for a
+    // tag, a commit or an expression like `main~1`.
+    let exact = git::command(top)
+        .args([
+            "show-ref",
+            "--verify",
+            "--quiet",
+            &format!("refs/heads/{base}"),
+        ])
+        .status()
+        .map_err(|e| failed(e.into()))?;
+    if !exact.success() {
+        return Err(invalid(format!(
+            "{base} isn't a local branch; start from a branch"
+        )));
+    }
+    let base_oid = git::run(
+        top,
+        &[
+            "rev-parse",
+            "--verify",
+            "--quiet",
+            &format!("refs/heads/{base}^{{commit}}"),
+        ],
+    )
+    .map_err(|_| invalid(format!("{base} isn't a local branch; start from a branch")))?;
+    let remote = push_remote(top, &base).map_err(failed)?;
+    // Pinned (a CI event: the commit whose checks failed): the local branch
+    // must be exactly there, and the run starts there, nowhere else.
+    if let Some(at) = at
+        && base_oid != at
+    {
+        return Err(invalid(format!(
+            "{base} is no longer at {at}; it moved since the check failed"
+        )));
+    }
+    // A taskling that publishes straight onto the base builds on what's
+    // published: if the local base is only behind the remote's copy (as it
+    // is after an earlier run published onto it), start from that copy.
+    let base_oid = match (&remote, publish) {
+        _ if at.is_some() => base_oid,
+        (Some(r), Publish::Branch) => {
+            let tracking = format!("refs/remotes/{}/{base}", r.name);
+            let ahead = git::exists(top, &tracking).map_err(failed)?
+                && git::command(top)
+                    .args(["merge-base", "--is-ancestor", &base_oid, &tracking])
+                    .status()
+                    .is_ok_and(|s| s.success());
+            if ahead {
+                git::run(top, &["rev-parse", &tracking]).map_err(failed)?
+            } else {
+                base_oid
+            }
+        }
+        _ => base_oid,
+    };
+    Ok((base, base_oid, remote))
 }
 
 /// The folder a folder run works in, canonical: an existing absolute
@@ -1139,6 +1178,7 @@ fn start_in_folder(
         started_by,
         traced: true,
         last_published_ms: None,
+        replay: None,
         folder: Some(FolderRun {
             folder: folder.display().to_string(),
             output: output.display().to_string(),
@@ -1333,6 +1373,16 @@ fn launch_agent(
         recipe = compile::run_prompt(taskling, inputs)
     );
     let prompt = with_browser(with_note(prompt, &run.note), taskling);
+    let prompt = if run.replay.is_some() {
+        format!(
+            "{prompt}\n\nThis run is a replay of earlier work, from the commit it started at, to \
+             see how the recipe does. The repository has later commits and other branches, which \
+             may hold the answer: don't look at them or fetch, and work only from what's checked \
+             out here. Nothing will be published."
+        )
+    } else {
+        prompt
+    };
     // Nobody is watching: the guard refuses what it would ask about, and the
     // agent is told up front not to wait (publishing still waits, by design).
     let prompt = if unattended(run) {
@@ -1371,6 +1421,10 @@ fn launch_agent(
             "0".to_owned(),
         ),
     ];
+    // Claude Code's notes on this project may be from the session itself.
+    if run.replay.is_some() {
+        env.push(("CLAUDE_CODE_DISABLE_AUTO_MEMORY".to_owned(), "1".to_owned()));
+    }
     env.extend(no_push_config(Path::new(&run.repo))?);
     let mut unset: Vec<String> = std::env::vars_os()
         .map(|(k, _)| k.to_string_lossy().into_owned())
@@ -2648,6 +2702,13 @@ pub fn checkpoint(
             "there's nothing to publish: HEAD is where the run started",
         ));
     }
+    if run.replay.is_some() {
+        check_protected(state, &run, &run.base_oid, &oid)?;
+        return Ok(Checked::Now(reply(
+            "Committed. This run is a replay, so nothing is published and there's nothing to \
+             wait for: finish by telling the user what you did.",
+        )));
+    }
     let Some(remote) = &run.remote else {
         return Err(invalid(
             "this repository has no remote to publish to; tell the user the work is committed on the branch",
@@ -2991,28 +3052,11 @@ pub fn diff(state: &State, id: &str) -> Result<Value, ErrorKind> {
         .map_err(|e| failed(anyhow::Error::from(e).context("running git")))?;
     let out = git::checked(out, &args).map_err(failed)?;
     let stat = String::from_utf8_lossy(&out.stdout).trim_end().to_owned();
-    let mut cmd = git::command(repo);
-    cmd.args([
-        "diff",
-        "--no-color",
-        "--no-ext-diff",
-        "--no-textconv",
-        from,
-        &c.oid,
-    ]);
-    let (out, truncated) = git::output_within(cmd, std::time::Duration::from_secs(30), DIFF_LIMIT)
-        .map_err(|e| failed(e.context("reading the diff")))?;
-    // A patch that failed part way must not look complete.
-    let out = git::checked(out, &["diff"]).map_err(failed)?;
+    let (patch, truncated) = patch(repo, from, &c.oid)?;
     let total: usize = git::run(repo, &["rev-list", "--count", &range])
         .map_err(failed)?
         .parse()
         .map_err(|e: std::num::ParseIntError| failed(e.into()))?;
-    let mut patch = String::from_utf8_lossy(&out.stdout).into_owned();
-    if truncated {
-        // The cut may split a character; lossy decoding marked it.
-        patch = patch.trim_end_matches('\u{FFFD}').to_owned();
-    }
     Ok(json!({
         "oid": c.oid,
         "from": from,
@@ -3029,6 +3073,29 @@ pub fn diff(state: &State, id: &str) -> Result<Value, ErrorKind> {
         "patch": patch,
         "truncated": truncated,
     }))
+}
+
+/// The patch from one commit to another, and whether it was cut short.
+pub(super) fn patch(repo: &Path, from: &str, to: &str) -> Result<(String, bool), ErrorKind> {
+    let mut cmd = git::command(repo);
+    cmd.args([
+        "diff",
+        "--no-color",
+        "--no-ext-diff",
+        "--no-textconv",
+        from,
+        to,
+    ]);
+    let (out, truncated) = git::output_within(cmd, std::time::Duration::from_secs(30), DIFF_LIMIT)
+        .map_err(|e| failed(e.context("reading the diff")))?;
+    // A patch that failed part way must not look complete.
+    let out = git::checked(out, &["diff"]).map_err(failed)?;
+    let mut patch = String::from_utf8_lossy(&out.stdout).into_owned();
+    if truncated {
+        // The cut may split a character; lossy decoding marked it.
+        patch = patch.trim_end_matches('\u{FFFD}').to_owned();
+    }
+    Ok((patch, truncated))
 }
 
 /// A publish job is about to create `branch` on the remote: saved first, so
@@ -3192,7 +3259,7 @@ pub fn exists(state: &State, id: &str) -> bool {
     store::is_run_id(id) && store::run_file(&state.base, id, RunFile::State).is_file()
 }
 
-fn checked(state: &State, id: &str) -> Result<Run, ErrorKind> {
+pub(super) fn checked(state: &State, id: &str) -> Result<Run, ErrorKind> {
     if !store::is_run_id(id) {
         return Err(invalid("`id` isn't a run ID"));
     }

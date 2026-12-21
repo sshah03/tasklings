@@ -270,8 +270,8 @@ export type TasklingRow =
 /** `done`: the user said it did its job, with nothing to publish (`run.done`). */
 export type RunResult = "running" | "published" | "failed" | "done" | "stopped" | "ended";
 
-/** How a run started; clients may only start `manual` or `test` runs. */
-export type StartedBy = "manual" | "test" | "schedule" | "event";
+/** How a run started; clients may only start `manual`, `test` or `replay` runs. */
+export type StartedBy = "manual" | "test" | "replay" | "schedule" | "event";
 
 /** Why a finished run wasn't clean. */
 /** `refused`: something it tried was refused in a run nobody was watching (a step it skipped). */
@@ -550,7 +550,7 @@ export interface Methods {
     /** `version`: the version the user was looking at; refused if it changed.
      * `repo` (and `base`) for a repository taskling, `folder` for a folder one.
      * `note`: the user's words for this run, added to its prompt. */
-    params: { taskling: string; repo?: string; folder?: string; base?: string; inputs?: Record<string, string>; note?: string; version?: number; started_by?: "manual" | "test" };
+    params: { taskling: string; repo?: string; folder?: string; base?: string; inputs?: Record<string, string>; note?: string; version?: number; started_by?: "manual" | "test" | "replay" };
     /** A repository run's branch and worktree, or a folder run's own folder. */
     result: { id: string; session: string; branch: string; worktree: string } | { id: string; session: string; output: string };
   };
@@ -570,6 +570,21 @@ export interface Methods {
   /** `force` discards uncommitted work; `kept_branch` names a branch kept because its commits aren't on the remote. */
   /** `remote_branches`: branches the run published, which stay on the remote (deleting them is the user's call). */
   "run.remove": { params: { id: string; force?: boolean }; result: { removed: boolean; kept_branch: string | null; remote_branches: string[] } };
+  /** What a replay would start from: the commit the hatched session started at. `committed`: the session built commits on it, to compare with. */
+  "taskling.origin": { params: { name: string }; result: { repo: string; start: string; subject: string; started_ms: number; committed: boolean } };
+  /** How a replay's result compares with its session's; `patch` goes from the session's to the replay's (from `start`, if the session committed nothing). */
+  "run.compare": {
+    params: { id: string };
+    result: {
+      start: string;
+      subject: string;
+      session: { oid: string; files: string[] } | null;
+      /** `uncommitted`: its worktree holds more than it committed. */
+      replay: { oid: string; files: string[]; uncommitted: boolean };
+      patch: string;
+      truncated: boolean;
+    };
+  };
   "run.diff": {
     params: { id: string };
     result: {
@@ -649,6 +664,8 @@ export interface Run {
   /** A folder taskling's run: the folder it works in and its own folder there.
    * Its repository fields are then empty. */
   folder?: { folder: string; output: string };
+  /** A replay: the commit its session started from, and the one it ended on. */
+  replay?: { start: string; subject: string; session_commit?: string };
   /** A folder run, from `run.get` only: its agent's latest finished reply. */
   reply?: string | null;
   /** A folder run, from `run.get` only: files in its own folder, the

@@ -1,0 +1,8 @@
+{
+  "id": 47,
+  "jsonrpc": "2.0",
+  "method": "run.compare",
+  "params": {
+    "id": "a5f6fcaf"
+  }
+}

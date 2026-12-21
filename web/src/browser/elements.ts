@@ -52,3 +52,17 @@ export function paragraph(value: string, attrs: Parameters<typeof h>[1], set: (t
   requestAnimationFrame(fit);
   return box;
 }
+
+/** A unified patch, its added and removed lines coloured and git's own
+ * lines dimmed. */
+export function patchLines(patch: string): (HTMLElement | string)[] {
+  return patch.split(/(?<=\n)/).map((line) =>
+    line.startsWith("+++") || line.startsWith("---") || line.startsWith("diff --git") || line.startsWith("index ") || line.startsWith("@@")
+      ? h("span", { class: "k" }, line)
+      : line.startsWith("+")
+        ? h("span", { class: "a" }, line)
+        : line.startsWith("-")
+          ? h("span", { class: "d" }, line)
+          : line,
+  );
+}

@@ -76,7 +76,7 @@ fn header(state: &State, name: &str) -> Result<String, ErrorKind> {
     })
 }
 
-fn source_of(state: &State, name: &str) -> Value {
+pub(super) fn source_of(state: &State, name: &str) -> Value {
     fs::read_to_string(store::taskling_source_path(&state.base, name))
         .ok()
         .and_then(|text| serde_json::from_str(&text).ok())

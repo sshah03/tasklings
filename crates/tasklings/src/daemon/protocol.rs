@@ -100,6 +100,10 @@ pub enum Call {
     TasklingGet {
         name: String,
     },
+    /// What a replay of it would start from (`daemon::replay`).
+    TasklingOrigin {
+        name: String,
+    },
     TasklingSave {
         name: String,
         taskling: Value,
@@ -177,7 +181,8 @@ pub enum Call {
         note: Option<String>,
         /// The version the user was looking at; refused if it changed.
         version: Option<u32>,
-        /// `manual` (the default) or `test` (the hatch flow's Test run).
+        /// `manual` (the default), `test` (the hatch flow's Test run) or
+        /// `replay` (from where the hatched session started).
         started_by: super::runs::StartedBy,
     },
     RunList,
@@ -223,6 +228,10 @@ pub enum Call {
     /// The diff of the commit waiting for approval, against where the run
     /// started: what the user approves.
     RunDiff {
+        id: String,
+    },
+    /// How a replay's result compares with its session's.
+    RunCompare {
         id: String,
     },
     /// Removes a finished run's worktree, directory and (when nothing would
@@ -458,6 +467,9 @@ pub fn decode(line: &str) -> Result<(Value, Call), (Value, ErrorKind)> {
         "taskling.get" => Call::TasklingGet {
             name: string(&id, params, "name")?,
         },
+        "taskling.origin" => Call::TasklingOrigin {
+            name: string(&id, params, "name")?,
+        },
         "taskling.save" => Call::TasklingSave {
             name: string(&id, params, "name")?,
             taskling: params["taskling"].clone(),
@@ -542,10 +554,13 @@ pub fn decode(line: &str) -> Result<(Value, Call), (Value, ErrorKind)> {
                 Value::Null => super::runs::StartedBy::Manual,
                 Value::String(s) if s == "manual" => super::runs::StartedBy::Manual,
                 Value::String(s) if s == "test" => super::runs::StartedBy::Test,
+                Value::String(s) if s == "replay" => super::runs::StartedBy::Replay,
                 _ => {
                     return Err((
                         id,
-                        ErrorKind::InvalidParams("`started_by` is `manual` or `test`".into()),
+                        ErrorKind::InvalidParams(
+                            "`started_by` is `manual`, `test` or `replay`".into(),
+                        ),
                     ));
                 }
             },
@@ -599,6 +614,9 @@ pub fn decode(line: &str) -> Result<(Value, Call), (Value, ErrorKind)> {
             force: params["force"] == true,
         },
         "run.diff" => Call::RunDiff {
+            id: string(&id, params, "id")?,
+        },
+        "run.compare" => Call::RunCompare {
             id: string(&id, params, "id")?,
         },
         "run.reject" => Call::RunReject {
@@ -1095,6 +1113,7 @@ mod tests {
                         traced: true,
                         last_published_ms: None,
                         folder: None,
+                        replay: None,
                         closed: None,
                         note: String::new(),
                         look: Some(tasklings_core::spec::Look { species: "moth".into(), body: "#3E8E86".into(), shell: "#E2B13C".into(), pattern: "dots".into(), eyes: "round".into() }),
@@ -1152,6 +1171,7 @@ mod tests {
                         started_by: super::super::runs::StartedBy::Schedule,
                         traced: true,
                         last_published_ms: None,
+                        replay: None,
                         folder: Some(super::super::runs::FolderRun {
                             folder: "/Users/me/Walks".into(),
                             output: "/Users/me/Walks/afternoon-walk-2026-12-16-1400".into(),
@@ -1271,6 +1291,7 @@ mod tests {
                             traced: true,
                             last_published_ms: Some(1_795_000_720_000),
                             folder: None,
+                            replay: None,
                             closed: None,
                             note: String::new(),
                             look: None,
@@ -1304,6 +1325,52 @@ mod tests {
                         "total_commits": 1,
                         "stat": " README.md | 1 +\n 1 file changed, 1 insertion(+)",
                         "patch": "diff --git a/README.md b/README.md\n--- a/README.md\n+++ b/README.md\n@@ -1 +1,2 @@\n hi\n+Note: third run",
+                        "truncated": false,
+                    }),
+                ),
+            ),
+            (
+                "taskling.origin.result.json",
+                result(
+                    &json!(45),
+                    json!({
+                        "repo": "/Users/me/project",
+                        "start": "1f0c6a3d2b8e4f5a6b7c8d9e0f1a2b3c4d5e6f7a",
+                        "subject": "Add the pricing table",
+                        "started_ms": 1_763_460_000_000_u64,
+                        "committed": true,
+                    }),
+                ),
+            ),
+            (
+                "run.start.replay.request.json",
+                request(
+                    46,
+                    "run.start",
+                    json!({ "taskling": "greenlight", "inputs": {}, "version": 2, "started_by": "replay" }),
+                ),
+            ),
+            (
+                "run.compare.request.json",
+                request(47, "run.compare", json!({ "id": "a5f6fcaf" })),
+            ),
+            (
+                "run.compare.result.json",
+                result(
+                    &json!(47),
+                    json!({
+                        "start": "1f0c6a3d2b8e4f5a6b7c8d9e0f1a2b3c4d5e6f7a",
+                        "subject": "Add the pricing table",
+                        "session": {
+                            "oid": "7a8b9c0d1e2f3a4b5c6d7e8f9a0b1c2d3e4f5a6b",
+                            "files": ["CHANGELOG.md", "pricing.py"],
+                        },
+                        "replay": {
+                            "oid": "9c1e2f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d0e",
+                            "files": ["pricing.py"],
+                            "uncommitted": false,
+                        },
+                        "patch": "diff --git a/CHANGELOG.md b/CHANGELOG.md\n--- a/CHANGELOG.md\n+++ b/CHANGELOG.md\n@@ -1,2 +1 @@\n # Changelog\n-- Fix the total",
                         "truncated": false,
                     }),
                 ),

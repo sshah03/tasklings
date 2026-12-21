@@ -1,0 +1,24 @@
+{
+  "id": 47,
+  "jsonrpc": "2.0",
+  "result": {
+    "patch": "diff --git a/CHANGELOG.md b/CHANGELOG.md\n--- a/CHANGELOG.md\n+++ b/CHANGELOG.md\n@@ -1,2 +1 @@\n # Changelog\n-- Fix the total",
+    "replay": {
+      "files": [
+        "pricing.py"
+      ],
+      "oid": "9c1e2f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d0e",
+      "uncommitted": false
+    },
+    "session": {
+      "files": [
+        "CHANGELOG.md",
+        "pricing.py"
+      ],
+      "oid": "7a8b9c0d1e2f3a4b5c6d7e8f9a0b1c2d3e4f5a6b"
+    },
+    "start": "1f0c6a3d2b8e4f5a6b7c8d9e0f1a2b3c4d5e6f7a",
+    "subject": "Add the pricing table",
+    "truncated": false
+  }
+}

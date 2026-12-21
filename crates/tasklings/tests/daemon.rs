@@ -5672,3 +5672,147 @@ fn a_browser_recipe_runs_with_chrome_on_its_sites_and_only_when_started() {
     assert!(prompt.contains("Its sites are x.com"), "{prompt}");
     let _ = fs::remove_dir_all(&folder);
 }
+
+#[test]
+fn a_replay_starts_where_the_session_did_and_is_compared_with_it() {
+    let home = Home::new("replay");
+    let repo = repo_with_remote(&home.0);
+    let git_at = |dir: &Path, at: u64, args: &[&str]| -> String {
+        let date = format!("@{at} +0000");
+        let out = Command::new("git")
+            .arg("-C")
+            .arg(dir)
+            .args(["-c", "user.name=t", "-c", "user.email=t@example.com"])
+            .args(args)
+            .env("GIT_AUTHOR_DATE", &date)
+            .env("GIT_COMMITTER_DATE", &date)
+            .output()
+            .unwrap();
+        assert!(out.status.success(), "git {args:?}: {out:?}");
+        String::from_utf8(out.stdout).unwrap().trim().to_owned()
+    };
+    let first = git_at(&repo, 0, &["rev-parse", "HEAD"]);
+    // The session: a prompt, a commit, a stop; then the user moved on.
+    let began: u64 = git_at(&repo, 0, &["log", "-1", "--format=%ct"])
+        .parse()
+        .unwrap();
+    let commit = |after: u64, file: &str, text: &str| {
+        fs::write(repo.join(file), text).unwrap();
+        git_at(&repo, 0, &["add", "."]);
+        git_at(&repo, began + after, &["commit", "--quiet", "-m", file]);
+        git_at(&repo, 0, &["rev-parse", "HEAD"])
+    };
+    let theirs = commit(20, "fix.txt", "fixed\n");
+    commit(40, "later.txt", "later\n");
+    let session = "0b5f1c9e-6f0b-4d1c-9a55-6f2f3c1d7e10";
+    let event = |after: u64, name: &str| {
+        json!({ "v": 1, "ts_ms": (began + after) * 1000, "event": {
+            "session_id": session, "hook_event_name": name, "prompt_id": "p1", "prompt": "Fix it", "cwd": repo,
+        } })
+    };
+    fs::create_dir_all(home.0.join("traces")).unwrap();
+    fs::write(
+        home.0.join(format!("traces/{session}.jsonl")),
+        format!("{}\n{}\n", event(10, "UserPromptSubmit"), event(30, "Stop")),
+    )
+    .unwrap();
+    let spec = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../tasklings-core/tests/compile/greenlight/in/taskling.toml");
+    let dir = home.0.join("tasklings/greenlight");
+    fs::create_dir_all(&dir).unwrap();
+    fs::copy(spec, dir.join("taskling.toml")).unwrap();
+    let origin = || home.call("taskling.origin", json!({ "name": "greenlight" }));
+
+    // Not hatched from a session: nothing to replay.
+    let err = origin().unwrap_err();
+    assert!(err.contains("nothing to replay"), "{err}");
+    fs::write(
+        dir.join("source.json"),
+        json!({ "session": session, "from": 1, "to": 1 }).to_string(),
+    )
+    .unwrap();
+    let got = origin().unwrap();
+    assert_eq!(
+        (&got["start"], &got["committed"]),
+        (&json!(first), &json!(true)),
+        "{got}"
+    );
+
+    // It says where it starts itself.
+    let start = |params: Value| {
+        let mut all = json!({ "taskling": "greenlight", "started_by": "replay" });
+        all.as_object_mut()
+            .unwrap()
+            .extend(params.as_object().unwrap().clone());
+        home.call("run.start", all)
+    };
+    for params in [
+        json!({ "repo": repo }),
+        json!({ "base": "main" }),
+        json!({ "note": "faster" }),
+    ] {
+        let err = start(params).unwrap_err();
+        assert!(err.contains("a replay repeats the session"), "{err}");
+    }
+    let id = start(json!({})).unwrap()["id"].as_str().unwrap().to_owned();
+    let run = wait_started(&home, &id);
+    prompted(&home.0, &run);
+    let worktree = PathBuf::from(run["worktree"].as_str().unwrap());
+    assert_eq!(git_at(&worktree, 0, &["rev-parse", "HEAD"]), first);
+    assert!(!worktree.join("later.txt").exists());
+    assert_eq!(run["replay"]["session_commit"], theirs, "{run}");
+    let file = |name: &str| fs::read_to_string(home.0.join("runs").join(&id).join(name)).unwrap();
+    assert!(
+        file("prompt.md").contains("This run is a replay"),
+        "{}",
+        file("prompt.md")
+    );
+    assert!(file("launch.sh").contains("CLAUDE_CODE_DISABLE_AUTO_MEMORY=1"));
+
+    // Its commit is taken at once: nobody approves it, and nothing leaves.
+    fs::write(worktree.join("fix.txt"), "repaired\n").unwrap();
+    git_at(&worktree, 0, &["add", "."]);
+    git_at(
+        &worktree,
+        began + 60,
+        &["commit", "--quiet", "-m", "Repair"],
+    );
+    let mut bridge = Bridge::start(&home, &id);
+    let c = bridge.checkpoint("Repaired.");
+    let (text, is_error) = bridge.answer(c);
+    assert!(!is_error && text.contains("nothing is published"), "{text}");
+    drop(bridge);
+    let run = home.call("run.get", json!({ "id": id })).unwrap();
+    assert!(
+        run["checkpoint"].is_null() && run["remote"].is_null(),
+        "{run}"
+    );
+    assert!(git_at(&home.0.join("push.git"), 0, &["branch", "--list", "tl/*"]).is_empty());
+
+    fs::write(worktree.join("scratch.txt"), "x").unwrap();
+    let compared = home.call("run.compare", json!({ "id": id })).unwrap();
+    assert_eq!(
+        compared["session"]["files"],
+        json!(["fix.txt"]),
+        "{compared}"
+    );
+    assert_eq!(compared["replay"]["files"], json!(["fix.txt"]));
+    assert_eq!(compared["replay"]["uncommitted"], true);
+    let patch = compared["patch"].as_str().unwrap();
+    assert!(
+        patch.contains("-fixed") && patch.contains("+repaired"),
+        "{patch}"
+    );
+    assert!(!patch.contains("later.txt"), "{patch}");
+    // Its row says what it was.
+    home.call("run.stop", json!({ "id": id })).unwrap();
+    let got = home
+        .call("taskling.get", json!({ "name": "greenlight" }))
+        .unwrap();
+    assert_eq!(got["runs"][0]["started_by"], "replay", "{got}");
+
+    // Once git has forgotten, it says so instead of guessing.
+    fs::write(repo.join(".git/logs/HEAD"), "").unwrap();
+    let err = origin().unwrap_err();
+    assert!(err.contains("no longer knows"), "{err}");
+}

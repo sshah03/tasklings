@@ -1,0 +1,11 @@
+{
+  "id": 46,
+  "jsonrpc": "2.0",
+  "method": "run.start",
+  "params": {
+    "inputs": {},
+    "started_by": "replay",
+    "taskling": "greenlight",
+    "version": 2
+  }
+}
