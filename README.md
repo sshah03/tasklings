@@ -32,6 +32,7 @@ Work with Claude Code in Tasklings' terminals as usual. When a session does some
 - A run in a repository gets its own branch and worktree. A run in a folder writes to a new folder inside it and asks before changing files elsewhere.
 - When a repository run has commits ready, it stops and shows them to you. Tasklings pushes them or opens the pull request only after you approve. You can also send the work back with a note.
 - Commands the recipe says to check first, and anything that installs software for the whole Mac, ask you before they run.
+- If the session read from your claude.ai connectors (mail, calendar, files), its runs can too. Anything that sends or changes something there asks you each time.
 - A taskling can run once at a set time, on chosen days at a set time, or when CI fails on one of your pull requests.
 - Share a taskling through a repository: Tasklings writes the recipe to `.tasklings/`, you commit it, and teammates who use Tasklings can look it over and add it.
 - A taskling is a TOML file plus a Claude Code skill in `~/.claude/skills`, so `/<name>` (say, `/fix-tests`) runs it in any Claude Code session, with or without Tasklings.
@@ -61,7 +62,7 @@ Early, and in active development. Currently requires building from source.
 
 - Recipes and the files in `~/.tasklings` may change between versions, with no migration yet.
 - A run works with your own Claude Code login, git credentials and network access. Tasklings asks before risky commands and publishes only what you approve, but that's a check on a mistaken agent, not a sandbox. Watch early runs.
-- Codex sessions can be hatched, but their runs use Claude Code. Scheduled runs fire only while Tasklings is open.
+- Codex sessions can be hatched, but their runs use Claude Code. Scheduled runs fire only while Tasklings is open, and not yet for a taskling that uses your browser or connectors.
 
 ## License
 

@@ -1,0 +1,23 @@
+# A read the recipe lists passes.
+[[call]]
+tool = "mcp__claude_ai_Gmail__search_threads"
+input = { query = "is:unread" }
+connector = true
+# The same name from somewhere else (a repository's own server) asks.
+[[call]]
+tool = "mcp__claude_ai_Gmail__search_threads"
+input = { query = "is:unread" }
+# Another read, and another connector, ask.
+[[call]]
+tool = "mcp__claude_ai_Gmail__get_thread"
+input = { id = "1" }
+connector = true
+[[call]]
+tool = "mcp__claude_ai_Google_Calendar__list_events"
+input = {}
+connector = true
+# One that sends asks even if a policy file lists it.
+[[call]]
+tool = "mcp__claude_ai_Gmail__send_message"
+input = { to = "a@example.com" }
+connector = true

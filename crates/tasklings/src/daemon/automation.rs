@@ -403,6 +403,13 @@ fn preflight(
             "{name} uses your browser, so for now it runs only when you start it"
         )));
     }
+    // What it reads there is private and was written by others: someone
+    // should be watching what the agent does with it.
+    if !current.tools.connectors.is_empty() {
+        return Err(invalid(format!(
+            "{name} reads from your connectors, so for now it runs only when you start it"
+        )));
+    }
     let root = match current.place {
         spec::Place::Folder => {
             // Where its runs start, and what Claude Code asks to trust.

@@ -175,6 +175,8 @@ export interface Hatch {
    * they used the browser at all, and whether they clicked, typed or ran a
    * script there. */
   browser: { sites: string[]; used: boolean; acted: boolean };
+  /** The connector tools they read with, which its runs get, and the others they used, which its runs ask about. */
+  connectors: { reads: string[]; acts: string[] };
   stage: Stage;
   /** The pass running now, if any. */
   running: 1 | 2 | 3 | null;
@@ -238,7 +240,8 @@ export interface Taskling {
   publish?: Publish;
   /** Absent means "repo". */
   place?: Place;
-  tools: { allow: string[]; browser?: Browser };
+  /** `connectors`: tools of the user's claude.ai connectors its runs may read with; absent means none. */
+  tools: { allow: string[]; browser?: Browser; connectors?: string[] };
   look?: Look;
 }
 
@@ -369,6 +372,7 @@ export type Loosening =
   | { kind: "checkpoint_weakened"; before: string[] }
   | { kind: "tool_allowed"; rule: string }
   | { kind: "browser_site_added"; site: string }
+  | { kind: "connector_added"; tool: string }
   | { kind: "browser_actions_allowed" | "publish_changed" | "engine_changed" | "trigger_changed" };
 
 /** A suggested change from the user's corrections (Teach). */

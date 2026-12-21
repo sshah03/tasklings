@@ -75,3 +75,9 @@ Claude sessions, which is why trace lines carry the terminal's ID (`term`).
   0.6 s after its terminal was closed; every worktree of a repository shares
   the repository's entry; and `/clear` writes the session it ends, then
   counts the next one from zero.
+- `pre-tool-use/connector.json`: a call to a claude.ai connector's tool.
+  `mcp_server.source` is `claudeai`, which a server from a config file never
+  has. Measured alongside: `--strict-mcp-config` leaves connectors out; one
+  that isn't signed in shows as `needs-auth` in a session even when
+  `claude mcp list` says it's connected; and with `--setting-sources user` a
+  project's `.mcp.json` neither loads nor asks to be enabled.

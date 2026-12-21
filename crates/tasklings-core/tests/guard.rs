@@ -76,6 +76,7 @@ fn tool_call(policy: &Policy, call: &toml::Value) -> (String, ToolCall) {
                 tool: "Bash".into(),
                 input,
                 cwd,
+                connector: false,
             },
         );
     }
@@ -84,7 +85,17 @@ fn tool_call(policy: &Policy, call: &toml::Value) -> (String, ToolCall) {
         Some(path) => json!({ "file_path": path.as_str().unwrap() }),
         None => serde_json::to_value(&call["input"]).unwrap(),
     };
-    (format!("{tool} {input}"), ToolCall { tool, input, cwd })
+    let connector = call.get("connector").is_some_and(|c| c.as_bool().unwrap());
+    let from = if connector { " (a connector)" } else { "" };
+    (
+        format!("{tool} {input}{from}"),
+        ToolCall {
+            tool,
+            input,
+            cwd,
+            connector,
+        },
+    )
 }
 
 /// Every recorded `PreToolUse` input decodes, and a deny reaches the tool
@@ -103,6 +114,7 @@ fn recorded_hook_inputs_decode() {
         write_root: None,
         browser_sites: vec![],
         browser_actions: tasklings_core::spec::Actions::Ask,
+        connectors: Vec::new(),
     };
     let decide_file = |name: &str| {
         let event: Value =
@@ -151,6 +163,7 @@ fn recorded_browser_calls_decide() {
         write_root: None,
         browser_sites: vec![],
         browser_actions: tasklings_core::spec::Actions::Ask,
+        connectors: Vec::new(),
     };
     let call = |name: &str| {
         let event: Value = serde_json::from_str(
@@ -181,12 +194,14 @@ fn recorded_browser_calls_decide() {
         tool: recorded["tool_name"].as_str().unwrap().into(),
         input: recorded["tool_input"].clone(),
         cwd: "/tmp/project".into(),
+        connector: false,
     };
     assert_eq!(decide(&policy, &real), Decision::Pass);
     let batch = ToolCall {
         tool: "mcp__claude-in-chrome__browser_batch".into(),
         input: serde_json::json!({ "actions": [{ "name": "javascript_tool", "input": {} }, { "name": "navigate", "input": { "url": "https://evil.example" } }] }),
         cwd: "/tmp/project".into(),
+        connector: false,
     };
     assert!(matches!(decide(&policy, &batch), Decision::Ask(_)));
     // An address Chrome reads differently from a plain split asks.
@@ -194,6 +209,7 @@ fn recorded_browser_calls_decide() {
         tool: "mcp__claude-in-chrome__navigate".into(),
         input: serde_json::json!({ "url": "https://evil.com\\@x.com" }),
         cwd: "/tmp/project".into(),
+        connector: false,
     };
     assert!(matches!(decide(&policy, &tricky), Decision::Ask(_)));
     // Nobody watching, actions asked about: a script is refused.
@@ -245,6 +261,7 @@ fn a_commit_touching_never_paths_is_named() {
         write_root: None,
         browser_sites: vec![],
         browser_actions: tasklings_core::spec::Actions::Ask,
+        connectors: Vec::new(),
     };
     assert_eq!(
         guard::protected_by(&policy, "db/migrations/001.sql"),
@@ -278,11 +295,13 @@ fn mcp_tools_other_than_tasklings_own_ask_or_are_refused() {
         write_root: None,
         browser_sites: vec![],
         browser_actions: tasklings_core::spec::Actions::Ask,
+        connectors: Vec::new(),
     };
     let call = |tool: &str, input: Value| ToolCall {
         tool: tool.into(),
         input,
         cwd: "/tmp/project".into(),
+        connector: false,
     };
     let own = call("mcp__tasklings__checkpoint", json!({ "summary": "done" }));
     let browser = call(

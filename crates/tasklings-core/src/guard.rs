@@ -15,6 +15,7 @@ use serde_json::{Value, json};
 
 use crate::browser::{self, Kind};
 use crate::command::{self, Match, Pattern, Simple, Word};
+use crate::connector;
 use crate::spec::{Actions, Taskling};
 
 /// A snapshot of one run's rules, taken when the run starts, so editing the
@@ -51,6 +52,9 @@ pub struct Policy {
     /// Whether clicks, typing and scripts in those pages pass or ask.
     #[serde(default)]
     pub browser_actions: Actions,
+    /// The connector tools the run may read with (`tools.connectors`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub connectors: Vec<String>,
 }
 
 impl Policy {
@@ -92,6 +96,7 @@ impl Policy {
             write_root: None,
             browser_sites: t.tools.browser.sites.clone(),
             browser_actions: t.tools.browser.actions,
+            connectors: t.tools.connectors.clone(),
         }
     }
 }
@@ -270,6 +275,9 @@ pub struct ToolCall {
     pub tool: String,
     pub input: Value,
     pub cwd: String,
+    /// The tool is one of the user's claude.ai connectors', as Claude Code
+    /// says it (not just named like one).
+    pub connector: bool,
 }
 
 impl ToolCall {
@@ -282,6 +290,7 @@ impl ToolCall {
             tool: event["tool_name"].as_str()?.to_owned(),
             input: event.get("tool_input")?.clone(),
             cwd: event["cwd"].as_str()?.to_owned(),
+            connector: event["mcp_server"]["source"] == connector::SOURCE,
         })
     }
 }
@@ -360,8 +369,11 @@ fn decide_call(policy: &Policy, call: &ToolCall) -> Decision {
     if let Some(name) = tool.strip_prefix(browser::TOOLS) {
         return in_browser(policy, name, &call.input);
     }
-    // An MCP tool from any other server: a run is given none yet (a plugin's
-    // server or a connector can still be there). Before the command check,
+    // A connector tool the recipe reads with.
+    if call.connector && connector::reads(tool) && policy.connectors.iter().any(|t| t == tool) {
+        return Decision::Pass;
+    }
+    // Any other MCP tool: another of a connector's, or a plugin's. Before the command check,
     // so a tool that happens to take a `command` isn't read as Bash.
     if tool.starts_with("mcp__") && tool != CHECKPOINT_TOOL {
         return Decision::Ask(format!("{tool} isn't one of this taskling's tools"));

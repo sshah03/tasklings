@@ -1,0 +1,26 @@
+{
+  "session_id": "3708cbab-961f-4782-b0c9-a97088536ddf",
+  "transcript_path": "/Users/user/.claude/projects/-tmp-project/3708cbab-961f-4782-b0c9-a97088536ddf.jsonl",
+  "cwd": "/tmp/project",
+  "prompt_id": "659ca3ef-f3a5-4541-b03a-cd4021068cda",
+  "permission_mode": "default",
+  "effort": {
+    "level": "medium"
+  },
+  "model": "claude-haiku-5-5",
+  "context_window": {
+    "context_window_size": 1000000
+  },
+  "hook_event_name": "PreToolUse",
+  "tool_name": "mcp__claude_ai_Claude_Docs__guide",
+  "tool_input": {
+    "items": [
+      "topic.index"
+    ]
+  },
+  "tool_use_id": "toolu_01VzfBJeW35U8zWwh2BqmG74",
+  "mcp_server": {
+    "name": "claude.ai Claude Docs",
+    "source": "claudeai"
+  }
+}

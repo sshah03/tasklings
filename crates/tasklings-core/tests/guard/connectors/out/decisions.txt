@@ -1,0 +1,15 @@
+mcp__claude_ai_Gmail__search_threads {"query":"is:unread"} (a connector)
+  pass
+
+mcp__claude_ai_Gmail__search_threads {"query":"is:unread"}
+  ask: mcp__claude_ai_Gmail__search_threads isn't one of this taskling's tools
+
+mcp__claude_ai_Gmail__get_thread {"id":"1"} (a connector)
+  ask: mcp__claude_ai_Gmail__get_thread isn't one of this taskling's tools
+
+mcp__claude_ai_Google_Calendar__list_events {} (a connector)
+  ask: mcp__claude_ai_Google_Calendar__list_events isn't one of this taskling's tools
+
+mcp__claude_ai_Gmail__send_message {"to":"a@example.com"} (a connector)
+  ask: mcp__claude_ai_Gmail__send_message isn't one of this taskling's tools
+

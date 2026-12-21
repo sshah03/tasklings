@@ -10,6 +10,14 @@
       "used": false
     },
     "changes": null,
+    "connectors": {
+      "acts": [
+        "mcp__claude_ai_Gmail__create_draft"
+      ],
+      "reads": [
+        "mcp__claude_ai_Gmail__search_threads"
+      ]
+    },
     "cost_usd": 0.31,
     "describe": "Land fixes my way",
     "draft": {

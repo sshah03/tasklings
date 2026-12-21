@@ -29,13 +29,25 @@ interface Grants {
   checkpoints?: { before: string[] }[];
   publish?: Publish | null;
   place?: Place;
-  tools?: { browser?: Browser };
+  tools?: { browser?: Browser; connectors?: string[] };
 }
 
 /** The sites a recipe's runs may use in the user's Chrome, as a sentence. */
 export function browserText(b: Browser): string {
   const acts = b.actions === "allow" ? "Clicks, typing and scripts there don't ask." : "Clicks, typing and scripts ask each time.";
   return `Your Chrome, signed in as you, on ${b.sites.join(", ")}. Reading pages there doesn't ask; going anywhere else asks. ${acts}`;
+}
+
+/** Connector tools by connector, as people know them: "Google Calendar (list events), Gmail (search threads)". */
+export function connectorsText(tools: string[]): string {
+  const by = new Map<string, string[]>();
+  for (const tool of tools) {
+    const [server = "", name = ""] = tool.replace(/^mcp__claude_ai_/, "").split("__");
+    const words = name.replace(/([a-z0-9])([A-Z])/g, "$1 $2").replace(/[_-]+/g, " ").toLowerCase();
+    const key = server.replace(/_+/g, " ");
+    by.set(key, [...(by.get(key) ?? []), words]);
+  }
+  return [...by].map(([server, names]) => `${server} (${names.join(", ")})`).join(", ");
 }
 
 /** A site as recipes list it, from whatever was typed (`https://www.x.com/home` is `x.com`). */
@@ -77,6 +89,9 @@ export function permissionsTable(t: Grants, allowed: string[], mode: string | nu
       t.place === "folder" ? null : row("Publishes", `${PUBLISH_SHORT[t.publish ?? "pr"]}, after you approve`),
       t.tools?.browser?.sites.length
         ? row("Browser", browserText(t.tools.browser))
+        : null,
+      t.tools?.connectors?.length
+        ? row("Connectors", `Reads from ${connectorsText(t.tools.connectors)}, signed in as you, without asking. Sending or changing anything there asks each time.`)
         : null,
       row("Tools", t.tools?.browser?.sites.length ? "Code tools and web search. Other MCP tools ask first." : "Code tools and web search. Other MCP tools ask first; no browser."),
     ),
@@ -234,6 +249,8 @@ function loosening(l: Loosening): string {
       return `pre-approve ${l.rule}`;
     case "browser_site_added":
       return `use your browser on ${l.site}`;
+    case "connector_added":
+      return `read from your connectors with ${connectorsText([l.tool])}`;
     case "browser_actions_allowed":
       return "click, type and run scripts in your browser without asking";
     case "publish_changed":
@@ -281,6 +298,7 @@ export function field(t: Taskling, section: Section): string[] {
         ...t.tools.allow,
         ...(t.tools.browser?.sites ?? []).map((site) => `your browser on ${site}`),
         ...(t.tools.browser?.actions === "allow" ? ["clicks, typing and scripts in your browser without asking"] : []),
+        ...(t.tools.connectors ?? []).map((tool) => `reads from ${connectorsText([tool])}`),
       ];
     case "assumed":
       return t.assumed ?? [];
@@ -353,7 +371,7 @@ export class TasklingPage {
   private mode: Mode = "view";
   /** A recipe that doesn't load: removing it is being confirmed. */
   private confirmBroken = false;
-  private draft: { steps: string[]; rules: string[]; done_when: string; publish: Publish; model: string; sites: string[]; actions: Browser["actions"] } = { model: "", steps: [], rules: [], done_when: "", publish: "pr", sites: [], actions: "ask" };
+  private draft: { steps: string[]; rules: string[]; done_when: string; publish: Publish; model: string; sites: string[]; actions: Browser["actions"]; connectors: string[] } = { connectors: [], model: "", steps: [], rules: [], done_when: "", publish: "pr", sites: [], actions: "ask" };
   private look: Look | null = null;
   private error: string | null = null;
   /** The Share form: where, what would be written there, and what was. */
@@ -693,6 +711,9 @@ export class TasklingPage {
     const stop = h("button", { class: "btn", type: "button", id: "unautomate", disabled: this.mode !== "view", onclick: () => void this.act(async () => void (await this.daemon.call("automation.clear", { name: t.name }))) }, "Stop running on its own");
     if (a.error) {
       return h("section", { id: "automation" }, head, h("p", { class: "flat bad" }, `Nothing starts on its own: ${a.error}`), h("div", { class: "range" }, stop));
+    }
+    if (!a.automation && t.tools.connectors?.length) {
+      return h("section", { id: "automation" }, head, h("p", { class: "flat c2", id: "connectors-attended" }, "It reads from your connectors, so it can't run on its own yet."));
     }
     if (!a.automation && t.tools.browser?.sites.length) {
       return h(
@@ -1398,7 +1419,7 @@ export class TasklingPage {
   }
 
   private startEdit(t: Taskling): void {
-    this.draft = { steps: [...t.steps], rules: (t.rules ?? []).map((r) => r.text), done_when: t.done_when, publish: t.publish ?? "pr", model: t.model ?? "", sites: [...(t.tools.browser?.sites ?? [])], actions: t.tools.browser?.actions ?? "ask" };
+    this.draft = { steps: [...t.steps], rules: (t.rules ?? []).map((r) => r.text), done_when: t.done_when, publish: t.publish ?? "pr", model: t.model ?? "", sites: [...(t.tools.browser?.sites ?? [])], actions: t.tools.browser?.actions ?? "ask", connectors: [...(t.tools.connectors ?? [])] };
     this.mode = "edit";
     this.render();
   }
@@ -1439,9 +1460,10 @@ export class TasklingPage {
           rules: rules.map((text) => t.rules?.find((r) => r.text === text) ?? { text }),
           done_when: this.draft.done_when.trim(),
           publish: this.draft.publish,
-          tools: { ...t.tools, browser: browserEdited(this.draft.sites, this.draft.actions) },
+          tools: { ...t.tools, browser: browserEdited(this.draft.sites, this.draft.actions), connectors: this.draft.connectors },
         };
         if (!edited.tools.browser) delete edited.tools.browser;
+        if (!this.draft.connectors.length) delete edited.tools.connectors;
         if (this.draft.model) edited.model = this.draft.model;
         else delete edited.model;
         const saved = await this.daemon.call("taskling.save", { name: t.name, taskling: edited });
@@ -1474,6 +1496,33 @@ export class TasklingPage {
               ),
             ),
           ),
+      t.tools.connectors?.length
+        ? h(
+            "div",
+            { class: "fld", id: "edit-connectors" },
+            h("h2", {}, "Your connectors"),
+            h("p", {}, "What its runs may read without asking."),
+            h(
+              "div",
+              { class: "opts" },
+              ...t.tools.connectors.map((tool) =>
+                h(
+                  "label",
+                  {},
+                  Object.assign(
+                    h("input", {
+                      type: "checkbox",
+                      value: tool,
+                      onchange: (e) => (this.draft.connectors = t.tools.connectors!.filter((x) => (x === tool ? (e.target as HTMLInputElement).checked : this.draft.connectors.includes(x)))),
+                    }),
+                    { checked: this.draft.connectors.includes(tool) },
+                  ),
+                  h("span", {}, connectorsText([tool])),
+                ),
+              ),
+            ),
+          )
+        : null,
       h(
         "div",
         { class: "fld", id: "edit-browser" },

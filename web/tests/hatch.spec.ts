@@ -56,9 +56,14 @@ test("a session hatches into an installed taskling", async ({ page }) => {
   const navigate = JSON.parse(readFileSync(join(import.meta.dirname, "../../fixtures/claude-2.1.349/pre-tool-use/chrome-navigate.json"), "utf8"));
   const script = JSON.parse(readFileSync(join(import.meta.dirname, "../../fixtures/claude-2.1.349/pre-tool-use/chrome-javascript_tool.json"), "utf8"));
   const at = JSON.parse(lines[firstTurn]!).ts_ms;
+  // And with connectors: one read, one that changes something.
+  const recorded = JSON.parse(readFileSync(join(import.meta.dirname, "../../fixtures/claude-2.1.354/pre-tool-use/connector.json"), "utf8"));
+  const connected = ["mcp__claude_ai_Google_Calendar__list_events", "mcp__claude_ai_Gmail__create_draft"].map((tool_name, i) =>
+    JSON.stringify({ v: 1, ts_ms: at + 3 + i, event: { ...recorded, tool_name, tool_input: {}, tool_use_id: `toolu_c${i}`, session_id: id, prompt_id: promptId } }),
+  );
   const visit = JSON.stringify({ v: 1, ts_ms: at + 1, event: { ...navigate, session_id: id, prompt_id: promptId } });
   const ran = JSON.stringify({ v: 1, ts_ms: at + 2, event: { ...script, session_id: id, prompt_id: promptId } });
-  lines.splice(firstTurn + 1, 0, visit, ran);
+  lines.splice(firstTurn + 1, 0, visit, ran, ...connected);
   writeFileSync(join(home, "traces", `${id}.jsonl`), lines.join("\n"));
   const { port, token } = JSON.parse(readFileSync(join(home, "daemon.json"), "utf8"));
   await page.goto(`http://127.0.0.1:${port}/#t=${token}`);
@@ -196,6 +201,9 @@ test("a session hatches into an installed taskling", async ({ page }) => {
   await choice.getByRole("radio", { name: /Ask before/ }).check();
   await expect(page.locator("#permissions")).toContainText("Clicks, typing and scripts ask each time.");
   await page.locator("#browser-actions").getByRole("radio", { name: /Allow clicks/ }).check();
+  // Its runs read the calendar as the session did; the draft still asks.
+  await expect(page.locator("#permissions")).toContainText("Reads from Google Calendar (list events)");
+  await expect(page.locator("#connectors-note")).toContainText("also used Gmail (create draft). Its runs ask you each time");
   // What pass 3 changed against the reviewed recipe is spelled out.
   await expect(page.locator(".changes summary")).toContainText("Your answers changed");
   await expect(page.locator(".changes li").first()).toBeHidden();
@@ -337,15 +345,19 @@ test("the library shows, edits, restyles and removes a taskling", async ({ page,
 
   // Its browser: hatched with x.com, so it runs only when started. A site
   // typed as an address is kept as a site, and actions can be allowed.
-  await expect(page.locator("#browser-attended")).toContainText("can't run on its own yet");
+  await expect(page.locator("#connectors-attended")).toContainText("can't run on its own yet");
   await expect(page.locator("#automate")).toHaveCount(0);
   await page.getByRole("button", { name: "Edit" }).click();
   await expect(page.getByRole("textbox", { name: "site 1", exact: true })).toHaveValue("x.com");
   await page.locator("#edit-browser").getByRole("button", { name: "Add site" }).click();
   await page.getByRole("textbox", { name: "site 2", exact: true }).fill("https://www.news.ycombinator.com/item?id=1");
   await page.getByRole("radio", { name: /Allow clicks/ }).check();
+  // Its connector can be taken away; the browser alone still keeps it attended.
+  await page.locator("#edit-connectors").getByRole("checkbox", { name: "Google Calendar (list events)" }).uncheck();
   await page.locator("#save").click();
   await expect(page.getByText("Version 5")).toBeVisible();
+  await expect(page.locator("#permissions")).not.toContainText("Google Calendar");
+  await expect(page.locator("#browser-attended")).toContainText("can't run on its own yet");
   await expect(page.locator("#permissions")).toContainText("on x.com, news.ycombinator.com");
   await expect(page.locator("#permissions")).toContainText("Clicks, typing and scripts there don't ask.");
   expect(readFileSync(join(home, "tasklings/fix-tests/taskling.toml"), "utf8")).toMatch(/\[tools\.browser\]\nsites = \[\s*"x\.com",\s*"news\.ycombinator\.com",\s*\]\nactions = "allow"/);

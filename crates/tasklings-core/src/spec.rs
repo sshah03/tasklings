@@ -208,6 +208,11 @@ pub struct Tools {
     /// recipe's session used it.
     #[serde(default, skip_serializing_if = "Browser::is_unused")]
     pub browser: Browser,
+    /// Tools of the user's claude.ai connectors its runs may read with, by
+    /// exact name (see `connector`); any other asks. Empty: a run starts
+    /// without connectors.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub connectors: Vec<String>,
 }
 
 /// What a run may do in the user's Chrome (see `browser`).
@@ -317,6 +322,8 @@ pub enum Problem {
     BrowserSite(String),
     /// Actions allowed with no site to do them on.
     BrowserActionsWithoutSites,
+    /// Not a connector tool that only reads, by its name.
+    Connector(String),
     /// Not something that can be a model's name.
     Model(String),
 }
@@ -386,6 +393,10 @@ impl fmt::Display for Problem {
             Problem::BrowserSite(site) => write!(
                 f,
                 "tools.browser.sites: `{site}` isn't a site like `x.com` (no https://, path or www.)"
+            ),
+            Problem::Connector(tool) => write!(
+                f,
+                "tools.connectors: `{tool}` isn't a claude.ai connector tool that only reads"
             ),
             Problem::Model(model) => write!(
                 f,
@@ -538,6 +549,11 @@ pub fn validate(t: &Taskling) -> Vec<Problem> {
     }
     if t.tools.browser.sites.is_empty() && t.tools.browser.actions == Actions::Allow {
         problems.push(Problem::BrowserActionsWithoutSites);
+    }
+    for tool in &t.tools.connectors {
+        if !crate::connector::reads(tool) {
+            problems.push(Problem::Connector(tool.clone()));
+        }
     }
     if let Some(look) = &t.look {
         let fields: [(&'static str, bool); 5] = [
@@ -769,6 +785,10 @@ pub enum Loosening {
     },
     /// Clicks, typing and scripts there no longer ask.
     BrowserActionsAllowed,
+    /// A connector tool its runs may read with.
+    ConnectorAdded {
+        tool: String,
+    },
     PublishChanged,
     EngineChanged,
     TriggerChanged,
@@ -817,6 +837,11 @@ pub fn loosens(old: &Taskling, new: &Taskling) -> Vec<Loosening> {
     }
     if new.tools.browser.actions == Actions::Allow && old.tools.browser.actions != Actions::Allow {
         found.push(Loosening::BrowserActionsAllowed);
+    }
+    for tool in &new.tools.connectors {
+        if !old.tools.connectors.contains(tool) {
+            found.push(Loosening::ConnectorAdded { tool: tool.clone() });
+        }
     }
     if new.publish != old.publish {
         found.push(Loosening::PublishChanged);
@@ -1032,6 +1057,33 @@ mod tests {
             )
             .is_empty(),
             "shell, JSON and prose braces are left alone"
+        );
+    }
+
+    #[test]
+    fn a_recipe_lists_only_connector_tools_that_read() {
+        use super::{Loosening, Problem, Taskling, loosens, validate};
+        let old: Taskling =
+            toml::from_str(include_str!("../tests/compile/greenlight/in/taskling.toml")).unwrap();
+        assert!(!toml::to_string(&old).unwrap().contains("connectors"));
+        let mut t = old.clone();
+        t.tools.connectors = vec!["mcp__claude_ai_Gmail__search_threads".into()];
+        assert_eq!(validate(&t), []);
+        assert_eq!(
+            loosens(&old, &t),
+            [Loosening::ConnectorAdded {
+                tool: "mcp__claude_ai_Gmail__search_threads".into()
+            }]
+        );
+        assert_eq!(loosens(&t, &old), []);
+        t.tools
+            .connectors
+            .push("mcp__claude_ai_Gmail__send_message".into());
+        assert_eq!(
+            validate(&t),
+            [Problem::Connector(
+                "mcp__claude_ai_Gmail__send_message".into()
+            )]
         );
     }
 

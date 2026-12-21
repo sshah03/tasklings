@@ -1840,6 +1840,7 @@ mod tests {
             "describe": "Land fixes my way",
             "place": tasklings_core::spec::Place::Repo,
             "browser": { "sites": [], "used": false, "acted": false },
+            "connectors": { "reads": ["mcp__claude_ai_Gmail__search_threads"], "acts": ["mcp__claude_ai_Gmail__create_draft"] },
             "stage": "interview",
             "running": null,
             "error": null,

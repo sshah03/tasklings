@@ -76,6 +76,12 @@ pub struct Source {
     /// They clicked, typed or ran a script there (`browser::acted`).
     #[serde(default)]
     pub browser_acted: bool,
+    /// The connector tools they read with, which its runs get
+    /// (`connector::used`), and the ones that do more, which ask.
+    #[serde(default)]
+    pub connector_reads: Vec<String>,
+    #[serde(default)]
+    pub connector_acts: Vec<String>,
     /// The numbered turns every pass gets as ground truth.
     transcript: String,
     /// Where pass outputs go: an attempt's directory, or `drafts/<session>`
@@ -159,6 +165,7 @@ impl Source {
         let browser_sites = tasklings_core::browser::sites(selected);
         let browser_used = tasklings_core::browser::used(selected);
         let browser_acted = tasklings_core::browser::acted(selected);
+        let (connector_reads, connector_acts) = tasklings_core::connector::used(selected);
         Ok(Source {
             drafts: store::draft_dir(base, &id),
             session_id: id,
@@ -170,6 +177,8 @@ impl Source {
             browser_sites,
             browser_used,
             browser_acted,
+            connector_reads,
+            connector_acts,
             transcript,
             on_start: None,
         })

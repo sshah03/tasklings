@@ -193,6 +193,8 @@ pub fn snapshot(state: &State, id: &str) -> Result<Value, ErrorKind> {
         // The sites its runs could use in the user's Chrome, and whether
         // the session used the browser at all.
         "browser": { "sites": source.browser_sites, "used": source.browser_used, "acted": source.browser_acted },
+        // The connector tools its runs may read with, and the others it used.
+        "connectors": { "reads": source.connector_reads, "acts": source.connector_acts },
         "stage": stage.name(),
         "running": running,
         "error": error,
@@ -430,6 +432,7 @@ pub fn install(
     if !taskling.tools.browser.sites.is_empty() {
         taskling.tools.browser.actions = actions;
     }
+    taskling.tools.connectors = source.connector_reads.clone();
     taskling.look = match look {
         Some(Value::Null) | None => None,
         Some(look) => {

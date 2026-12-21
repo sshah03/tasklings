@@ -8,6 +8,7 @@ pub mod browser;
 pub mod codex;
 pub mod command;
 pub mod compile;
+pub mod connector;
 pub mod distill;
 pub mod guard;
 pub mod hatch;

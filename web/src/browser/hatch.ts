@@ -13,7 +13,7 @@ import type { Child } from "./elements.js";
 import { dollars } from "./home.js";
 import { lookPicks } from "./look.js";
 import { inline } from "./prose.js";
-import { inputHint, permissionsTable } from "./taskling.js";
+import { connectorsText, inputHint, permissionsTable } from "./taskling.js";
 
 /** The hatch's scrolling panes: the session on the left, the step on the right. */
 const SCROLLERS = [".transcript", ".pbody"];
@@ -620,6 +620,7 @@ export class HatchFlow {
     const final = this.attempt!.final!;
     const name = this.name.trim();
     const sites = this.attempt!.browser.sites;
+    const connectors = this.attempt!.connectors;
     const policy = h(
       "table",
       { class: "kv" },
@@ -658,11 +659,20 @@ export class HatchFlow {
         { class: "fld" },
         h("h2", {}, "Permissions"),
         permissionsTable(
-          { ...final, place: this.attempt?.place, tools: sites.length ? { browser: { sites, actions: this.browserActions() } } : {} },
+          { ...final, place: this.attempt?.place, tools: { ...(sites.length ? { browser: { sites, actions: this.browserActions() } } : {}), connectors: connectors.reads } },
           this.attempt?.allowed ?? [],
           this.attempt?.mode ?? null,
         ),
       ),
+      connectors.reads.length || connectors.acts.length
+        ? h(
+            "p",
+            { class: "flat c2", id: "connectors-note" },
+            connectors.acts.length ? `Your session also used ${connectorsText(connectors.acts)}. Its runs ask you each time they do.` : null,
+            connectors.acts.length && connectors.reads.length ? " " : null,
+            connectors.reads.length ? "It reads from your connectors, so it runs only when you start it, for now." : null,
+          )
+        : null,
       // Used the browser but went to no site: its runs won't have one.
       this.attempt?.browser.used && !sites.length
         ? h("p", { class: "flat warn", id: "browser-no-sites" }, "This session used your browser but didn't go to any site, so its runs won't have the browser. Add the sites on its page after hatching.")
