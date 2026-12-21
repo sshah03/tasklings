@@ -285,7 +285,7 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--accent-bg); ma
 .rstep .acts { grid-row: 1; grid-column: 4; display: flex; gap: 2px; opacity: 0; }
 .rstep:hover .acts, .rstep:focus-within .acts { opacity: 1; }
 @media (hover: none) { .rstep .acts { opacity: 1; } }
-.rstep textarea.step-edit { width: 100%; min-height: 0; padding: 4px 8px; line-height: 1.45; resize: none; overflow: hidden; }
+textarea.step-edit { width: 100%; min-height: 0; padding: 4px 8px; line-height: 1.45; resize: none; overflow: hidden; }
 .icon { border: 0; background: none; width: 22px; height: 22px; border-radius: 4px; color: var(--text-2); font-size: 12px; padding: 0; }
 .icon:hover { background: rgba(127, 127, 120, 0.14); color: var(--text); }
 .icon[disabled] { opacity: 0.3; cursor: default; }
@@ -455,6 +455,9 @@ dialog.palette { width: min(560px, calc(100vw - 32px)); margin-top: 12vh; }
 .cmdk:hover { color: var(--text-2); }
 .tright { display: grid; }
 .sheet .row .seg { justify-self: start; }
+#exports summary { cursor: pointer; width: fit-content; }
+#exports summary h2 { display: inline-flex; margin: 0; vertical-align: middle; }
+#exports details[open] summary { margin-bottom: 8px; }
 #exports pre.code { white-space: pre-wrap; word-break: break-word; }
 
 /* Teach's suggested changes: what a change removes and adds. */

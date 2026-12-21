@@ -8,7 +8,7 @@ import { drawn, defaultLook } from "../common/mascot.js";
 import type { Look } from "../common/mascot.js";
 import type { Answer, Change, Draft, Hatch, SessionDetail, SessionEntry } from "../common/protocol.js";
 import type { Daemon } from "../rpc.js";
-import { h, svg } from "./elements.js";
+import { h, paragraph, svg } from "./elements.js";
 import type { Child } from "./elements.js";
 import { dollars } from "./home.js";
 import { lookPicks } from "./look.js";
@@ -465,31 +465,7 @@ export class HatchFlow {
         }
       };
       const text = row.editing
-        ? (() => {
-            // As tall as the step's text, growing as it's typed; a step is
-            // one paragraph, so Enter is done.
-            const box = h("textarea", { class: "step-edit", rows: "1", "data-key": `step-${i}`, "aria-label": `Step ${i + 1}` }) as HTMLTextAreaElement;
-            box.value = row.text;
-            const fit = () => {
-              box.style.height = "auto";
-              box.style.height = `${box.scrollHeight + 2}px`;
-            };
-            box.addEventListener("input", () => {
-              row.text = box.value.replace(/\s*\n\s*/g, " ");
-              fit();
-            });
-            box.addEventListener("keydown", (e) => {
-              if (e.key === "Enter" && !e.isComposing) {
-                e.preventDefault();
-                toggleEdit();
-              }
-            });
-            // Sized once it's on the page: focused at once when opened, or
-            // in the next frame when the page is rebuilt around it.
-            box.addEventListener("focus", fit);
-            requestAnimationFrame(fit);
-            return box;
-          })()
+        ? paragraph(row.text, { "data-key": `step-${i}`, "aria-label": `Step ${i + 1}` }, (text) => (row.text = text), toggleEdit)
         : h("span", { class: "tt" }, ...inline(row.text));
       const move = (to: number) => () => {
         const [moved] = this.rows.splice(i, 1);

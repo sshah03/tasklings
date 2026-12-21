@@ -25,3 +25,30 @@ export function svg(markup: string): HTMLElement {
   holder.innerHTML = markup;
   return holder;
 }
+
+/** A box for one paragraph, as tall as its text and growing as it's typed:
+ * line breaks become spaces, and Enter is done (`enter`) rather than a new
+ * line. */
+export function paragraph(value: string, attrs: Parameters<typeof h>[1], set: (text: string) => void, enter: () => void = () => {}): HTMLTextAreaElement {
+  const box = h("textarea", { class: "step-edit", rows: "1", ...attrs }) as HTMLTextAreaElement;
+  box.value = value;
+  const fit = () => {
+    box.style.height = "auto";
+    box.style.height = `${box.scrollHeight + 2}px`;
+  };
+  box.addEventListener("input", () => {
+    set(box.value.replace(/\s*\n\s*/g, " "));
+    fit();
+  });
+  box.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && !e.isComposing) {
+      e.preventDefault();
+      enter();
+    }
+  });
+  // Sized once it's on the page: focused at once when opened, or in the
+  // next frame when the page is rebuilt around it.
+  box.addEventListener("focus", fit);
+  requestAnimationFrame(fit);
+  return box;
+}

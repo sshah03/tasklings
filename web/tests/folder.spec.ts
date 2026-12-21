@@ -133,6 +133,18 @@ test("a folder run shows what it wrote and said, and leaves the user's files", a
   // Its page counts it as done, not unpublished.
   await page.locator('.session.taskling[data-name="walk"]').click();
   await expect(page.locator(".facts")).toContainText("1 of 1 done");
+  // Its runs come before its recipe; more than a handful wait to be asked for.
+  const headings = await page.locator(".detail section h2").allTextContents();
+  expect(headings.findIndex((t) => t.startsWith("Runs"))).toBe(0);
+  await expect(page.locator("#runs tbody tr")).toHaveCount(1);
+  const ledger = join(env.TASKLINGS_HOME, "tasklings/walk/runs.jsonl");
+  const line = JSON.parse(readFileSync(ledger, "utf8").trim());
+  for (let i = 0; i < 6; i++) appendFileSync(ledger, JSON.stringify({ ...line, id: `0000000${i}` }) + "\n");
+  await page.locator("#crumb-home").click();
+  await page.locator('.session.taskling[data-name="walk"]').click();
+  await expect(page.locator("#runs tbody tr")).toHaveCount(5);
+  await page.locator("#runs-all").click();
+  await expect(page.locator("#runs tbody tr")).toHaveCount(7);
 });
 
 test("inside the desktop app, a run that ends on its own says so once", async ({ page }) => {

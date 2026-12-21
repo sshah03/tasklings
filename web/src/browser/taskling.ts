@@ -7,7 +7,7 @@ import { defaultLook, drawn, safeLook } from "../common/mascot.js";
 import type { Look } from "../common/mascot.js";
 import type { Automation, Browser, ExportFile, Fire, SessionEntry, When, Loosening, Methods, Place, Publish, Section, Slot, StartedBy, Taskling, Unclean, Weekday } from "../common/protocol.js";
 import type { Daemon } from "../rpc.js";
-import { h, svg } from "./elements.js";
+import { h, paragraph, svg } from "./elements.js";
 import type { Child } from "./elements.js";
 import { ago, dollars, lastRun, recentRuns, RESULT } from "./home.js";
 import { lookPicks, mascot } from "./look.js";
@@ -139,6 +139,8 @@ const PLAN_ON = [
   ["ci", "When CI fails", "On your pull requests, checked every 5 minutes. Runs once per commit, when your local branch is on it."],
 ] as const;
 type PlanOn = (typeof PLAN_ON)[number][0];
+/** Runs its page lists before "Show …": this week's, for a daily one. */
+const RUNS_FIRST = 5;
 /** The longest note a run takes (the daemon's `NOTE_MAX`). */
 const NOTE_MAX = 2000;
 
@@ -362,6 +364,8 @@ export class TasklingPage {
   /** The Roll back being confirmed: to which version, from the one on
    * screen when it opened (if that changes, the confirm is dropped). */
   private rollbackTo: { to: number; seen: number } | null = null;
+  private exportsOpen = false;
+  private allRuns = false;
   private exportTab: ExportFile["root"] = "claude";
   /** The schedule form, kept across renders. */
   private plan = { on: "schedule" as PlanOn, date: "", at: "09:00", days: ["mon", "tue", "wed", "thu", "fri"] as Weekday[], repo: "", base: "", inputs: {} as Record<string, string>, note: "" };
@@ -585,6 +589,8 @@ export class TasklingPage {
         : null,
       ...(this.picking ? [this.pickerView(t)] : []),
       ...this.suggestionsView(t),
+      // How it has been going, then what it does.
+      this.runsSection(),
       this.automationSection(t),
       section(
         "Recipe",
@@ -608,42 +614,45 @@ export class TasklingPage {
         null,
         t.assumed?.length ? h("ul", { class: "assume" }, ...t.assumed.map((a) => h("li", {}, ...inline(a)))) : h("p", { class: "flat c2" }, "Nothing assumed."),
       ),
-      this.exportsSection(),
       this.historySection(t, source ?? null),
-      this.runsSection(),
+      this.exportsSection(),
     ].filter((e): e is HTMLElement => e !== null);
   }
 
+  /** The skill files made from the recipe: folded, since the recipe above
+   * says what they do, with whether the copies in place match. */
   private exportsSection(): HTMLElement {
     const { files, dropped_tools } = this.got!.exports;
     const roots = [...new Set(files.map((f) => f.root))];
     const tab = roots.includes(this.exportTab) ? this.exportTab : (roots[0] ?? "claude");
-    const shown = files.filter((f) => f.root === tab);
+    const off = files.find((f) => f.on_disk !== "same");
     return h(
       "section",
       { id: "exports" },
       h(
-        "h2",
-        {},
-        "Exported files",
-        h("span", { class: "grow" }),
+        "details",
+        // Kept across the rebuild a live update makes.
+        { open: this.exportsOpen, ontoggle: (e) => (this.exportsOpen = (e.target as HTMLDetailsElement).open) },
+        h("summary", {}, h("h2", {}, "Exported files", h("span", { class: off ? "warn" : "c3" }, ON_DISK[off?.on_disk ?? "same"]))),
         roots.length < 2
-          ? h("span", { class: "c3" }, ROOTS[tab])
+          ? null
           : h(
-          "span",
-          { class: "seg", role: "group", "aria-label": "Export" },
-          ...roots.map((root) =>
-            h("button", { type: "button", "aria-pressed": String(root === tab), onclick: () => ((this.exportTab = root), this.render()) }, ROOTS[root]),
-          ),
-        ),
+              "span",
+              { class: "seg", role: "group", "aria-label": "Export" },
+              ...roots.map((root) =>
+                h("button", { type: "button", "aria-pressed": String(root === tab), onclick: () => ((this.exportTab = root), this.render()) }, ROOTS[root]),
+              ),
+            ),
+        ...files
+          .filter((f) => f.root === tab)
+          .flatMap((f) => [
+            h("p", { class: "mono c3 fpath" }, f.path, " ", h("span", { class: f.on_disk === "same" ? "ok" : "warn" }, ON_DISK[f.on_disk], f.problem ? ` (${f.problem})` : "")),
+            h("pre", { class: "code" }, f.text),
+          ]),
+        dropped_tools.length
+          ? h("p", { class: "flat c3" }, `Claude Code asks first for ${dropped_tools.join(", ")}, because a check or a never rule covers them.`)
+          : null,
       ),
-      ...shown.flatMap((f) => [
-        h("p", { class: "mono c3 fpath" }, f.path, " ", h("span", { class: f.on_disk === "same" ? "ok" : "warn" }, ON_DISK[f.on_disk], f.problem ? ` (${f.problem})` : "")),
-        h("pre", { class: "code" }, f.text),
-      ]),
-      dropped_tools.length
-        ? h("p", { class: "flat c3" }, `Claude Code asks first for ${dropped_tools.join(", ")}, because a check or a never rule covers them.`)
-        : null,
     );
   }
 
@@ -1093,9 +1102,12 @@ export class TasklingPage {
     );
   }
 
-  private runsSection(): HTMLElement {
-    const runs = this.got!.runs;
-    if (!runs.length) return h("section", { id: "runs" }, h("h2", {}, "Runs"), h("p", { class: "flat c2" }, "No runs yet."));
+  /** Its latest runs, the rest one click away. Nothing before the first:
+   * the facts above already say so. */
+  private runsSection(): HTMLElement | null {
+    const all = this.got!.runs;
+    if (!all.length) return null;
+    const runs = this.allRuns ? all : all.slice(0, RUNS_FIRST);
     const duration = (from: number, to: number | null) => {
       if (to === null) return "—";
       const minutes = Math.round((to - from) / 60000);
@@ -1104,7 +1116,13 @@ export class TasklingPage {
     return h(
       "section",
       { id: "runs" },
-      h("h2", {}, "Runs", this.got!.stats.total > runs.length ? h("span", { class: "c3" }, `latest ${runs.length}`) : null),
+      h(
+        "h2",
+        {},
+        "Runs",
+        this.got!.stats.total > runs.length ? h("span", { class: "c3" }, `latest ${runs.length}`) : null,
+        all.length > runs.length ? h("button", { class: "link", type: "button", id: "runs-all", onclick: () => ((this.allRuns = true), this.render()) }, `Show ${all.length}`) : null,
+      ),
       h(
         "div",
         { class: "tbl" },
@@ -1251,14 +1269,14 @@ export class TasklingPage {
   }
 
   private editView(t: Taskling): Child[] {
-    const list = (items: string[], label: string) =>
+    const list = (items: string[], label: string, prose = false) =>
       h(
         "div",
         { class: "recipe" },
         ...items.map((text, i) => {
-          const input = h("input", { type: "text", "data-key": `${label}-${i}`, "aria-label": `${label} ${i + 1}` }) as HTMLInputElement;
-          input.value = text;
-          input.addEventListener("input", () => (items[i] = input.value));
+          const name = { "data-key": `${label}-${i}`, "aria-label": `${label} ${i + 1}` };
+          const line = () => Object.assign(h("input", { type: "text", ...name, oninput: (e) => (items[i] = (e.target as HTMLInputElement).value) }), { value: text });
+          const input = prose ? paragraph(text, name, (typed) => (items[i] = typed)) : line();
           return h(
             "div",
             { class: "rstep" },
@@ -1270,9 +1288,7 @@ export class TasklingPage {
         }),
         h("p", {}, h("button", { class: "btn", type: "button", onclick: () => (items.push(""), this.render()) }, `Add ${label}`)),
       );
-    const done = h("input", { type: "text", "aria-label": "Done when" }) as HTMLInputElement;
-    done.value = this.draft.done_when;
-    done.addEventListener("input", () => (this.draft.done_when = done.value));
+    const done = paragraph(this.draft.done_when, { "aria-label": "Done when" }, (text) => (this.draft.done_when = text));
     const model = h("select", { id: "edit-model", "aria-label": "Model", onchange: (e) => (this.draft.model = (e.target as HTMLSelectElement).value) }) as HTMLSelectElement;
     // One set by hand in the file (a full name) stays a choice.
     const own = t.model && !MODELS.some(([alias]) => alias === t.model) ? [t.model] : [];
@@ -1297,8 +1313,8 @@ export class TasklingPage {
         if (saved.export_error) this.warning = saved.export_error;
       });
     return [
-      h("div", { class: "fld" }, h("h2", {}, "Steps"), h("p", {}, "Saving makes a new version; the old one is kept."), list(this.draft.steps, "step")),
-      h("div", { class: "fld" }, h("h2", {}, "Rules"), list(this.draft.rules, "rule")),
+      h("div", { class: "fld" }, h("h2", {}, "Steps"), h("p", {}, "Saving makes a new version; the old one is kept."), list(this.draft.steps, "step", true)),
+      h("div", { class: "fld" }, h("h2", {}, "Rules"), list(this.draft.rules, "rule", true)),
       h("div", { class: "fld" }, h("h2", {}, "Done when"), done),
       h("div", { class: "fld" }, h("h2", {}, "Model"), h("p", {}, "What its runs use. A smaller one costs less; check that it still does the job."), model),
       h(

@@ -297,12 +297,26 @@ test("the library shows, edits, restyles and removes a taskling", async ({ page,
   await page.getByRole("textbox", { name: "step 1", exact: true }).fill("Run the tests first and read the failures");
   // How approved work is published follows the user's own workflow.
   await page.getByRole("radio", { name: /Straight onto the branch/ }).check();
+  // A long step wraps: all of it is in view.
+  const long = page.getByRole("textbox", { name: "step 2", exact: true });
+  expect(await long.evaluate((e) => e.scrollHeight - e.clientHeight)).toBeLessThanOrEqual(0);
+  expect((await long.boundingBox())!.height).toBeGreaterThan(40);
   // And what its runs cost: a smaller model than the user's own default.
   await expect(page.locator("#edit-model")).toHaveValue("");
   await page.locator("#edit-model").selectOption("haiku");
   await page.locator("#save").click();
   await expect(page.getByText("Version 2")).toBeVisible();
   await expect(page.locator(".facts")).toContainText("Haiku");
+  // The skill it wrote is a click away, and stays open over an update.
+  const skill = page.locator("#exports pre.code");
+  await expect(page.locator("#exports summary")).toContainText("Up to date");
+  await expect(skill).toBeHidden();
+  await page.locator("#exports summary").click();
+  await expect(skill).toContainText("name: \"fix-tests\"");
+  tasklings("rpc", "taskling.pause", JSON.stringify({ name: "fix-tests", paused: true }));
+  await expect(page.locator(".tag")).toHaveText("Paused");
+  await expect(skill).toBeVisible();
+  tasklings("rpc", "taskling.pause", JSON.stringify({ name: "fix-tests", paused: false }));
   await expect(page.locator(".detail")).toContainText("Run the tests first and read the failures");
   // History: v2 changed the steps and publishing; rolling back to v1 makes v3.
   await expect(page.locator("#history tbody tr").first()).toContainText("Steps, publishing, model");
