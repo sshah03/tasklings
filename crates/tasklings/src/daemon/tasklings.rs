@@ -11,7 +11,7 @@ use tasklings_core::compile::{self, MARKER, Root};
 use tasklings_core::spec::{self, Look, Taskling};
 
 use super::protocol::ErrorKind;
-use super::runs::{self, Record, RunResult};
+use super::runs::{self, Record, RunResult, StartedBy};
 use super::state::State;
 use crate::{export, store};
 
@@ -137,10 +137,16 @@ const RUNS_SHOWN: usize = 50;
 const STATS_DAYS: u64 = 30;
 
 /// How a taskling's runs went in the last `STATS_DAYS` days, and its
-/// latest run.
+/// latest run. A replay is a test of the recipe, never published: it counts
+/// only towards the clean runs.
 fn stats(records: &[Record], now: u64) -> Value {
     let since = now.saturating_sub(STATS_DAYS * 24 * 60 * 60 * 1000);
-    let recent: Vec<&Record> = records.iter().filter(|r| r.started_ms >= since).collect();
+    let mut runs = records
+        .iter()
+        .filter(|r| r.started_by != StartedBy::Replay)
+        .peekable();
+    let last = runs.peek().copied();
+    let recent: Vec<&Record> = runs.filter(|r| r.started_ms >= since).collect();
     json!({
         "days": STATS_DAYS,
         "total": recent.len(),
@@ -149,7 +155,7 @@ fn stats(records: &[Record], now: u64) -> Value {
         "done": recent.iter().filter(|r| r.result == RunResult::Done).count(),
         // All time: what automation will ask for (three).
         "clean": records.iter().filter(|r| r.counts_clean()).count(),
-        "last": records.first(),
+        "last": last,
     })
 }
 

@@ -9,6 +9,7 @@
         "imported": false,
         "live": true,
         "looks_repeatable": true,
+        "replies": 1,
         "started_ms": 1795000000000,
         "term": "46a00a0e-8786-4cd6-bebc-1a6aa8b07ba5",
         "title": "Fix the failing tests",

@@ -347,8 +347,11 @@ test("a replay starts where the session did, and its page compares the two", asy
   git(run.worktree, "add", ".");
   git(run.worktree, "commit", "--quiet", "-m", "Fix the total");
   await page.locator("#stop-run").click();
-  await page.locator('.session.taskling[data-name="greenlight"]').click();
-  await page.locator(`[data-compare="${run.id}"]`).click();
+  // Its ended screen says why nothing went out, and leads to the comparison.
+  await expect(page.locator("#notice")).toContainText("It was a replay, so nothing is published.");
+  await expect(page.locator("#notice")).not.toContainText("for you to merge");
+  if (process.env.SHOTS) await page.screenshot({ path: join(process.env.SHOTS, "22-replay-ended.png") });
+  await page.locator("#compare-run").click();
   const table = page.locator("#compare tbody tr");
   await expect(table).toHaveCount(2);
   await expect(table.filter({ hasText: "CHANGELOG.md" }).locator("td")).toHaveText(["CHANGELOG.md", "Changed", "—"]);
@@ -357,4 +360,6 @@ test("a replay starts where the session did, and its page compares the two", asy
   if (process.env.SHOTS) await page.screenshot({ path: join(process.env.SHOTS, "21-compare.png") });
   await page.locator("#compare-close").click();
   await expect(page.locator("#runs")).toContainText("replay");
+  await page.locator(`[data-compare="${run.id}"]`).click();
+  await expect(table).toHaveCount(2);
 });

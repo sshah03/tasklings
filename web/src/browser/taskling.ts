@@ -254,7 +254,8 @@ function stamp(d: Date): string {
 /** A part of a recipe as lines, to show what a change does to it. */
 /** What an input's empty field says: its default, or that the run finds it
  * itself (a date, the latest release), or that nothing fills it in. */
-function inputHint(input: { default: string; from?: string }): string {
+/** What a run does about an input nobody filled in. */
+export function inputHint(input: { default: string; from?: string }): string {
   if (input.default) return `default: ${input.default}`;
   return input.from ? `leave empty: the run uses ${input.from}` : "none: give one each time";
 }
@@ -612,7 +613,7 @@ export class TasklingPage {
           )
         : null,
       t.inputs?.length
-        ? section("Inputs", "asked for when it runs", list(t.inputs.map((i) => h("span", {}, h("span", { class: "mono" }, `{${i.name}}`), h("span", { class: "c3" }, ` default ${i.default}`)))))
+        ? section("Inputs", "asked for when it runs", list(t.inputs.map((i) => h("span", {}, h("span", { class: "mono" }, `{${i.name}}`), h("span", { class: "c3" }, ` ${inputHint(i)}`)))))
         : null,
       section("Permissions", "what its runs may do", permissionsTable(t, this.got!.allowed, this.got!.mode)),
       section(
@@ -1199,12 +1200,13 @@ export class TasklingPage {
   private runView(t: Taskling): Child[] {
     const form = this.runForm;
     const folder = t.place === "folder";
-    const field = (label: string, id: string, value: string, placeholder: string, set: (v: string) => void) =>
+    const field = (label: string, id: string, value: string, placeholder: string, set: (v: string) => void, hint = "") =>
       h(
         "label",
         { class: "fld" },
         h("span", { class: "c3" }, label),
         Object.assign(h("input", { type: "text", id, placeholder, spellcheck: "false", oninput: (e) => set((e.target as HTMLInputElement).value) }), { value }),
+        hint ? h("span", { class: "c3 small" }, hint) : null,
       );
     const start = () => {
       if (this.starting) return; // a double click starts one run
@@ -1263,7 +1265,8 @@ export class TasklingPage {
           : field("Repository folder", "run-repo", form.repo, "/path/to/your/repo", (v) => (form.repo = v)),
       folder || form.replay ? null : field("Start from branch", "run-base", form.base, "the repository's current branch", (v) => (form.base = v)),
       ...(t.inputs ?? []).map((input) =>
-        field(input.name, `run-input-${input.name}`, form.inputs[input.name] ?? "", inputHint(input), (v) => (form.inputs[input.name] = v)),
+        // Its hint can be a sentence: under the box, where it wraps.
+        field(input.name, `run-input-${input.name}`, form.inputs[input.name] ?? "", "", (v) => (form.inputs[input.name] = v), inputHint(input)),
       ),
       form.replay ? null : (() => {
         const note = h("textarea", { id: "run-note", rows: "3", maxlength: String(NOTE_MAX), placeholder: "Optional. Why you're running it, or anything to do differently this time.", oninput: (e) => (form.note = (e.target as HTMLTextAreaElement).value) }) as HTMLTextAreaElement;
@@ -1321,7 +1324,7 @@ export class TasklingPage {
   }
 
   /** Opens a replay beside the session it repeats. */
-  private compare(id: string): void {
+  compare(id: string): void {
     this.compared = { id, got: null };
     this.mode = "compare";
     this.error = null;
@@ -1377,7 +1380,7 @@ export class TasklingPage {
               {},
               h("h2", {}, got.session ? "Where they differ" : "What the replay changed"),
               got.session ? h("p", { class: "flat c2" }, "Lines marked − are only in your session's result, + only in the replay's. Different wording can be fine; a missing file or step usually isn't.") : null,
-              h("pre", { class: "diff" }, ...patchLines(got.patch), got.truncated ? "\n… (cut short)" : ""),
+              h("pre", { class: "diff whole" }, ...patchLines(got.patch), got.truncated ? "\n… (cut short)" : ""),
             ),
       back,
     ];
@@ -1438,26 +1441,28 @@ export class TasklingPage {
       h("div", { class: "fld" }, h("h2", {}, "Rules"), list(this.draft.rules, "rule", true)),
       h("div", { class: "fld" }, h("h2", {}, "Done when"), done),
       h("div", { class: "fld" }, h("h2", {}, "Model"), h("p", {}, "What its runs use. A smaller one costs less; check that it still does the job."), model),
-      h(
-        "div",
-        { class: "fld" },
-        h("h2", {}, "Publishes"),
-        h("p", {}, "What happens to work you approve in a run."),
-        h(
-          "div",
-          { class: "opts", role: "radiogroup", "aria-label": "Publishes" },
-          ...(Object.keys(PUBLISH) as Publish[]).map((mode) =>
+      t.place === "folder"
+        ? null
+        : h(
+            "div",
+            { class: "fld" },
+            h("h2", {}, "Publishes"),
+            h("p", {}, "What happens to work you approve in a run."),
             h(
-              "label",
-              {},
-              Object.assign(h("input", { type: "radio", name: "publish", value: mode, onchange: () => (this.draft.publish = mode) }), {
-                checked: this.draft.publish === mode,
-              }),
-              h("span", {}, PUBLISH[mode]),
+              "div",
+              { class: "opts", role: "radiogroup", "aria-label": "Publishes" },
+              ...(Object.keys(PUBLISH) as Publish[]).map((mode) =>
+                h(
+                  "label",
+                  {},
+                  Object.assign(h("input", { type: "radio", name: "publish", value: mode, onchange: () => (this.draft.publish = mode) }), {
+                    checked: this.draft.publish === mode,
+                  }),
+                  h("span", {}, PUBLISH[mode]),
+                ),
+              ),
             ),
           ),
-        ),
-      ),
       h(
         "div",
         { class: "fld", id: "edit-browser" },

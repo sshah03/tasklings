@@ -90,13 +90,14 @@ export class Daemon {
 }
 
 /**
- * Opens /pty/<session>: the first frame carries the token and size; then binary
- * frames are terminal bytes both ways and a text frame resizes.
+ * Opens /pty/<session>: the first frame carries the token and the size, read
+ * once connected (it may have changed since the call); then binary frames are
+ * terminal bytes both ways and a text frame resizes.
  */
-export function openTerminal(session: string, token: string, cols: number, rows: number): WebSocket {
+export function openTerminal(session: string, token: string, size: () => { cols: number; rows: number }): WebSocket {
   const socket = new WebSocket(`ws://${location.host}/pty/${encodeURIComponent(session)}`);
   socket.binaryType = "arraybuffer";
-  socket.addEventListener("open", () => socket.send(JSON.stringify({ token, cols, rows })));
+  socket.addEventListener("open", () => socket.send(JSON.stringify({ token, ...size() })));
   return socket;
 }
 

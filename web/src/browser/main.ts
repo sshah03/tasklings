@@ -154,7 +154,8 @@ function destination(run: Run): string {
   return run.publish === "branch" ? run.base : (c.publish_as ?? c.branch);
 }
 /** A folder run's result for its card (`run.get`), by run ID, with the
- * terminal's progress when it was read: read again when that changes. */
+ * terminal's progress when it was read: read again when that changes (a
+ * finished turn has a new reply, and maybe new files). */
 const results = new Map<string, { at: string; reply: string | null; files: string[]; more: boolean; error: string | null }>();
 const readingResult = new Set<string>();
 
@@ -180,7 +181,7 @@ function openFile(run: Run, entry: SessionEntry, path: string): void {
  * run, or until the first read is back. */
 function resultCard(run: Run, entry: SessionEntry): HTMLElement | null {
   if (!run.folder) return null;
-  const at = `${entry.turns}:${entry.live}:${entry.waiting ?? ""}`;
+  const at = `${entry.turns}:${entry.replies}:${entry.live}:${entry.waiting ?? ""}`;
   const got = results.get(run.id);
   if (got?.at !== at && !readingResult.has(run.id)) {
     readingResult.add(run.id);
@@ -371,9 +372,16 @@ export function primary(e: KeyboardEvent): boolean {
 }
 
 /** A passing message in the status bar: what just happened. */
+/** How long the status bar keeps a message: long enough to read twice. */
+const SAID_MS = 12_000;
+let saying: ReturnType<typeof setTimeout> | undefined;
+
 function say(text: string): void {
   const msg = document.querySelector("#status-msg");
-  if (msg) msg.textContent = text;
+  if (!msg) return;
+  msg.textContent = text;
+  clearTimeout(saying);
+  saying = setTimeout(() => (msg.textContent = ""), SAID_MS);
 }
 
 function detail(entry: SessionEntry): string {
@@ -1052,17 +1060,30 @@ function renderSession(): void {
           ? `${CLOSED[run.closed?.why ?? "ended"]} What it wrote stays in ${run.folder.output}.`
           : run
             ? `${CLOSED[run.closed?.why ?? "ended"]} ${
-                run.remote === null
+                run.started_by === "replay"
+                  ? "It was a replay, so nothing is published."
+                  : run.remote === null
                   ? `${run.repo} has no remote, so nothing was published: its commits stay on ${run.branch}, for you to merge.`
                   : "Its work stays on its branch."
               }`
             : "This terminal has ended. You can still hatch from it.";
-    main.replaceChildren(...[bar, card, result, h("p", { id: "notice" }, why)].filter((e): e is HTMLElement => e !== null));
+    const compare =
+      run?.started_by === "replay" && run.status !== "failed"
+        ? h("p", { class: "after" }, h("button", { class: "btn primary", type: "button", id: "compare-run", onclick: () => compareRun(run) }, "Compare with your session"))
+        : null;
+    main.replaceChildren(...[bar, card, result, h("p", { id: "notice" }, why), compare].filter((e): e is HTMLElement => e !== null));
     return;
   }
   const container = h("div", { id: "terminal" });
   main.replaceChildren(...[bar, card, result, container].filter((e): e is HTMLElement => e !== null));
   attached = new Attached(entry.term, container, token);
+}
+
+/** A replay's comparison, on its taskling's page. */
+function compareRun(run: Run): void {
+  showTaskling(run.taskling);
+  // `showTaskling` set it.
+  page?.compare(run.id);
 }
 
 function select(id: string): void {
@@ -1192,7 +1213,8 @@ async function openHatch(entry: SessionEntry, fresh = false, chosen?: string): P
   const started = new HatchFlow(container, daemon, entry, detailOf, {
     close: () => void closeHatch(),
     startOver: (attempt) => void startOver(entry, attempt),
-    testRun: (name) => void testRun(name),
+    show: (name) => void showHatched(name, false),
+    testRun: (name) => void showHatched(name, true),
   }, resume as Hatch | null);
   flow = started;
 }
@@ -1207,15 +1229,16 @@ async function closeHatch(): Promise<void> {
   renderSession();
 }
 
-/** From a just-hatched taskling: its page, with the Run form open. */
-async function testRun(name: string): Promise<void> {
+/** From a just-hatched taskling: its page, with the Run form open for a
+ * test run. */
+async function showHatched(name: string, test: boolean): Promise<void> {
   const mine = ++generation;
   await closeHatch();
   // closeHatch bumps the generation once itself; any more is the user.
   if (flow || page || generation !== mine + 1) return;
   showTaskling(name);
   // `showTaskling` set it (the narrowing above can't see that).
-  (page as TasklingPage | null)?.startRun(true);
+  if (test) (page as TasklingPage | null)?.startRun(true);
 }
 
 /** Discards exactly the attempt on screen, then starts afresh. */

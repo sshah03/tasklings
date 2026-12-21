@@ -166,6 +166,8 @@ pub struct Summary {
     cwd: Option<String>,
     started_ms: Option<u64>,
     turns: usize,
+    /// Turns the agent finished.
+    replies: usize,
     title: Option<String>,
     waiting: Option<String>,
     looks_repeatable: bool,
@@ -190,6 +192,7 @@ fn summary(state: &mut State, path: &Path) -> Option<Summary> {
         cwd: session.cwd.clone(),
         started_ms: session.started_ms,
         turns: session.turns.len(),
+        replies: session.turns.iter().filter(|t| t.finished).count(),
         title: trace::title(&session),
         waiting: session.waiting.clone(),
         looks_repeatable: trace::looks_repeatable(&session),
@@ -275,6 +278,7 @@ pub fn list(state: &mut State) -> Result<Value, ErrorKind> {
                 "cwd": cwd,
                 "started_ms": s.started_ms,
                 "turns": s.turns,
+                "replies": s.replies,
                 "title": s.title,
                 "waiting": if is_newest { s.waiting.clone() } else { None },
                 "looks_repeatable": s.looks_repeatable,
@@ -288,7 +292,7 @@ pub fn list(state: &mut State) -> Result<Value, ErrorKind> {
                 None,
                 json!({
                     "id": l.name, "term": l.name, "live": true, "cwd": l.cwd,
-                    "started_ms": null, "turns": 0, "title": null,
+                    "started_ms": null, "turns": 0, "replies": 0, "title": null,
                     "waiting": null, "looks_repeatable": false, "imported": false,
                 }),
             ));

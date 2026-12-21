@@ -861,6 +861,7 @@ mod tests {
                         "cwd": "/Users/me/project",
                         "started_ms": 1_795_000_000_000u64,
                         "turns": 2,
+                        "replies": 1,
                         "title": "Fix the failing tests",
                         "waiting": null,
                         "looks_repeatable": true,

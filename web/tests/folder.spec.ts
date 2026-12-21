@@ -55,6 +55,21 @@ test.afterAll(() => {
 test("a folder run shows what it wrote and said, and leaves the user's files", async ({ page }) => {
   tasklings("rpc", "daemon.status");
   const { port, token } = JSON.parse(readFileSync(join(env.TASKLINGS_HOME, "daemon.json"), "utf8"));
+  // A terminal that connects only when told to, and the rows it was given.
+  let letTerminalConnect = () => {};
+  const connect = new Promise<void>((done) => (letTerminalConnect = done));
+  const sizes: number[] = [];
+  await page.routeWebSocket(/\/pty\//, async (ws) => {
+    await connect;
+    const server = ws.connectToServer();
+    ws.onMessage((message) => {
+      if (typeof message === "string") {
+        const sent = JSON.parse(message);
+        sizes.push(sent.rows ?? sent.resize[1]);
+      }
+      server.send(message);
+    });
+  });
   await page.goto(`http://127.0.0.1:${port}/#t=${token}`);
 
   await page.locator('.session.taskling[data-name="walk"]').click();
@@ -87,13 +102,21 @@ test("a folder run shows what it wrote and said, and leaves the user's files", a
   // The note goes with the run, after the recipe in its prompt.
   expect(run.note).toBe("I'm free after 3 today.");
 
-  // The agent writes its note and replies: the card shows both.
+  const card = page.locator("#result");
+  // The card follows the agent: its note once the turn starts, and the
+  // reply when that same turn finishes.
+  await expect(card).toContainText("Nothing written yet");
   writeFileSync(join(run.folder.output, "walk.md"), "# Walk\n\n- Leave at **4:00 pm**.\n- <b>Dry</b>\n");
+  traced(run.session, [{ hook_event_name: "UserPromptSubmit", prompt_id: "p1", prompt: "Run walk" }]);
+  await expect(card.locator(".files li")).toHaveText(["walk.md"]);
+  await expect(card).toContainText("No reply yet.");
+  // The card took some of the terminal's height before it had connected.
+  letTerminalConnect();
+  await expect.poll(() => sizes.length).toBeGreaterThan(0);
+  await expect.poll(async () => sizes.at(-1) === (await page.locator(".xterm-rows > div").count())).toBe(true);
   traced(run.session, [
-    { hook_event_name: "UserPromptSubmit", prompt_id: "p1", prompt: "Run walk" },
     { hook_event_name: "Stop", prompt_id: "p1", last_assistant_message: "Leave at 4:00 pm. No backup today.\n\n**File:** `walk.md`\n\n| Hour | Rain |\n|---|---:|\n| 4 pm | `0%` |\n| 5 pm |\n\n```\n# not a heading\n```\n\n[back in](" + `http://127.0.0.1:${new URL(page.url()).port}/x` + ") [" + "[".repeat(50000) },
   ]);
-  const card = page.locator("#result");
   // Markdown reads as it's meant: marks become elements, never HTML.
   await expect(card.locator(".prose p").first()).toHaveText("Leave at 4:00 pm. No backup today.");
   await expect(card.locator(".prose p").nth(1)).toHaveText("File: walk.md");

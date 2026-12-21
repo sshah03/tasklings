@@ -502,6 +502,7 @@ exec sleep 300"#,
     let entry = home.sessions().into_iter().find(|s| s["id"] == id).unwrap();
     assert_eq!(entry["title"], "Ship the fix");
     assert_eq!(entry["turns"], 1);
+    assert_eq!(entry["replies"], 0);
     assert_eq!(entry["looks_repeatable"], false);
 
     let detail = home.rpc_with("session.turns", json!({ "id": id }));
@@ -5810,6 +5811,9 @@ fn a_replay_starts_where_the_session_did_and_is_compared_with_it() {
         .call("taskling.get", json!({ "name": "greenlight" }))
         .unwrap();
     assert_eq!(got["runs"][0]["started_by"], "replay", "{got}");
+    // It was never going to publish, so it isn't a run that didn't.
+    assert_eq!(got["stats"]["total"], 0, "{got}");
+    assert!(got["stats"]["last"].is_null(), "{got}");
 
     // Once git has forgotten, it says so instead of guessing.
     fs::write(repo.join(".git/logs/HEAD"), "").unwrap();

@@ -13,7 +13,7 @@ import type { Child } from "./elements.js";
 import { dollars } from "./home.js";
 import { lookPicks } from "./look.js";
 import { inline } from "./prose.js";
-import { permissionsTable } from "./taskling.js";
+import { inputHint, permissionsTable } from "./taskling.js";
 
 /** The hatch's scrolling panes: the session on the left, the step on the right. */
 const SCROLLERS = [".transcript", ".pbody"];
@@ -63,6 +63,7 @@ export class HatchFlow {
   private dead = false;
   private close: () => void;
   private startOver: (attempt: string | null) => void;
+  private show: (name: string) => void;
   private testRun: (name: string) => void;
 
   constructor(
@@ -70,11 +71,12 @@ export class HatchFlow {
     private daemon: Daemon,
     private session: SessionEntry,
     private detail: SessionDetail,
-    actions: { close: () => void; startOver: (attempt: string | null) => void; testRun: (name: string) => void },
+    actions: { close: () => void; startOver: (attempt: string | null) => void; show: (name: string) => void; testRun: (name: string) => void },
     resume: Hatch | null,
   ) {
     this.close = actions.close;
     this.startOver = actions.startOver;
+    this.show = actions.show;
     this.testRun = actions.testRun;
     this.to = detail.turns.length;
     if (resume) this.adopt(resume);
@@ -626,7 +628,7 @@ export class HatchFlow {
         {},
         h("tr", {}, h("td", {}, "Steps"), h("td", {}, h("ol", { class: "assume" }, ...final.steps.map((s) => h("li", {}, ...inline(s.text)))))),
         h("tr", {}, h("td", {}, "Rules"), h("td", {}, final.rules.length ? h("ul", { class: "assume" }, ...final.rules.map((r) => h("li", {}, ...inline(r.text)))) : "—")),
-        h("tr", {}, h("td", {}, "Inputs"), h("td", { class: "mono" }, final.inputs.map((i) => `{${i.name}} = ${i.default}`).join(", ") || "—")),
+        h("tr", {}, h("td", {}, "Inputs"), h("td", {}, final.inputs.length ? h("ul", { class: "assume" }, ...final.inputs.map((i) => h("li", {}, h("code", {}, `{${i.name}}`), ` ${inputHint(i)}`))) : "—")),
         h("tr", {}, h("td", {}, "Done when"), h("td", {}, ...inline(final.done_when))),
         // A repository is the usual place and goes unsaid.
         this.attempt?.place === "folder"
@@ -794,7 +796,7 @@ export class HatchFlow {
     if (this.phase === "born") {
       const name = attempt?.installed?.name ?? this.name;
       buttons.push(
-        h("button", { class: "btn", type: "button", onclick: () => this.close() }, "Done"),
+        h("button", { class: "btn", type: "button", onclick: () => this.show(name) }, "Done"),
         // The first run, on the same project, while the session is fresh in mind.
         h("button", { class: "btn primary", type: "button", id: "test-run", onclick: () => this.testRun(name) }, "Test run"),
       );

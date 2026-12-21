@@ -140,7 +140,9 @@ nav h2 .hact:hover { background: rgba(127, 127, 120, 0.14); color: var(--text); 
 .session .mini { width: 24px; height: 24px; flex: none; margin: 0; display: grid; place-items: center; }
 .session .mini svg, .session .m.mini .mascot { width: 20px; height: 24px; }
 /* A new terminal: the folder to start it in. */
-.newterm { display: flex; gap: 4px; margin: 2px 0 6px; padding: 0 4px; }
+.newterm { display: flex; flex-wrap: wrap; justify-content: end; gap: 4px; margin: 2px 0 6px; padding: 0 4px; }
+/* A path needs the sidebar's whole width. */
+nav .newterm input[type="text"] { flex: 1 0 100%; }
 .newterm input[type="text"] { height: 24px; padding: 2px 6px; font-size: 12px; }
 /* In from the headings, where the rows' creatures and cc badges are seen
    to start (centred in their 24px boxes). */
@@ -214,6 +216,7 @@ pre.diff { margin: 0; padding: 8px 10px; font: 12px/1.45 var(--mono); background
 #terminal { overflow: hidden; }
 #terminal .xterm { position: absolute; inset: 0; padding: 8px; }
 #notice { margin: 24px; color: var(--text-2); }
+#notice + .after { margin: 0 24px; }
 
 /* Hatch takeover */
 /* Fills main, between the title and status bars, so the panel scrolls and
@@ -463,6 +466,8 @@ dialog.palette { width: min(560px, calc(100vw - 32px)); margin-top: 12vh; }
 
 /* Teach's suggested changes: what a change removes and adds. */
 pre.diff { margin: 0 0 6px; font: 12px/1.6 var(--mono); background: var(--term); color: var(--term-fg); border-radius: 4px; padding: 8px 10px; white-space: pre-wrap; word-break: break-word; }
+/* On a page of its own, which scrolls: a second scroller inside it hides that there's more. */
+pre.diff.whole { max-height: none; }
 pre.diff .a { color: var(--term-add); }
 pre.diff .d { color: var(--term-del); }
 pre.diff .k { color: var(--term-dim); }

@@ -61,6 +61,8 @@ export interface SessionEntry {
   cwd: string | null;
   started_ms: number | null;
   turns: number;
+  /** Turns the agent finished. */
+  replies: number;
   title: string | null;
   /** A tool waiting at a permission prompt nobody has answered yet. */
   waiting: string | null;

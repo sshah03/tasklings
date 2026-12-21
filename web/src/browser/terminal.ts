@@ -30,7 +30,7 @@ export class Attached {
     this.term.loadAddon(this.fit);
     this.term.open(container);
     this.fit.fit();
-    this.socket = openTerminal(session, token, this.term.cols, this.term.rows);
+    this.socket = openTerminal(session, token, () => ({ cols: this.term.cols, rows: this.term.rows }));
     const encoder = new TextEncoder();
     this.socket.addEventListener("message", (event) => {
       if (event.data instanceof ArrayBuffer) this.term.write(new Uint8Array(event.data));
