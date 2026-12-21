@@ -73,6 +73,8 @@ body.takeover nav { display: none; }
 button, input, textarea { font: inherit; color: inherit; }
 button { cursor: pointer; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+/* Commands and names in a recipe's text. */
+code { font: 0.93em var(--mono); overflow-wrap: anywhere; }
 .mascot { display: block; color: var(--mascot-ink); overflow: visible; }
 
 /* Sidebar */
@@ -291,6 +293,8 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--accent-bg); ma
 .kv td { padding: 5px 0; border-bottom: 1px solid var(--line); font-size: 12px; vertical-align: top; }
 .kv td:first-child { width: 110px; color: var(--text-3); }
 .kv td.code { font-family: var(--mono); color: var(--accent); }
+/* As the text fields, but only as wide as its longest choice. */
+select { font: inherit; color: var(--text); background: var(--raised); border: 1px solid var(--line-2); border-radius: 4px; padding: 6px 8px; }
 .kv input[type="text"] { height: 24px; padding: 2px 6px; font-size: 12px; }
 .opts { display: flex; flex-direction: column; gap: 2px; }
 .opts label { display: flex; gap: 8px; align-items: flex-start; padding: 4px 0; }

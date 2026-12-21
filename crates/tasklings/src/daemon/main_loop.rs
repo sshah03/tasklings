@@ -45,8 +45,6 @@ pub enum Event {
         run: String,
         error: Option<String>,
     },
-    /// A publish job pushed a run's approved commit, or failed to: saved
-    /// before the pull request is tried.
     /// A publish job is about to create a branch on the remote; the loop
     /// saves that first.
     Creating {
@@ -55,6 +53,8 @@ pub enum Event {
         /// Told whether it was saved.
         saved: std::sync::mpsc::Sender<bool>,
     },
+    /// A publish job pushed a run's approved commit, or failed to: saved
+    /// before the pull request is tried.
     Pushed {
         run: String,
         oid: String,
@@ -313,6 +313,13 @@ fn on_tick(state: &mut State) {
     if changed {
         announce_library(state);
     }
+    let costed = runs::read_costs(state);
+    for run in &costed {
+        announce_run(state, run);
+    }
+    if !costed.is_empty() {
+        announce_library(state);
+    }
     let seen = match sessions::seen(state) {
         Ok(seen) => seen,
         Err(err) => {
@@ -325,7 +332,12 @@ fn on_tick(state: &mut State) {
     }
     // A terminal started or ended: a run's agent may have, too.
     let panes_changed = seen.live != state.seen.live;
-    state.seen = seen;
+    let before = std::mem::replace(&mut state.seen, seen);
+    for closed in before.live {
+        if !state.seen.live.contains(&closed) {
+            runs::terminal_closed(state, &closed);
+        }
+    }
     match sessions::list(state) {
         Ok(list) => broadcast(state, &protocol::notification("sessions", list)),
         Err(err) => eprintln!("tasklings: listing sessions failed: {err}"),

@@ -1,0 +1,17 @@
+{
+  "projects": {
+    "/Users/me/other": {
+      "hasTrustDialogAccepted": true,
+      "lastCost": 1.5,
+      "lastSessionId": "0c2f9a61-5d3e-4b8a-9f17-6e4c2b1d8a90"
+    },
+    "/Users/me/project": {
+      "hasTrustDialogAccepted": true,
+      "lastCost": 0.0012912300000000002,
+      "lastSessionId": "46a00a0e-8786-4cd6-bebc-1a6aa8b07ba5"
+    },
+    "/Users/me/never-run": {
+      "hasTrustDialogAccepted": false
+    }
+  }
+}

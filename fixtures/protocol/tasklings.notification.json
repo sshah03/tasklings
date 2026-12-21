@@ -24,6 +24,7 @@
           "last": {
             "branch": "tl/greenlight/a5f6fcaf",
             "clean": false,
+            "cost_usd": 0.42,
             "ended_ms": 1795000720000,
             "id": "a5f6fcaf",
             "judged": 3,

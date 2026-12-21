@@ -1814,6 +1814,14 @@ time.sleep(300)
         r#"{"permissions": {"defaultMode": "bypassPermissions"}}"#,
     )
     .unwrap();
+    // The recipe names a model.
+    let spec = home.0.join("tasklings/greenlight/taskling.toml");
+    let text = fs::read_to_string(&spec).unwrap();
+    fs::write(
+        &spec,
+        text.replacen("engine =", "model = \"haiku\"\nengine =", 1),
+    )
+    .unwrap();
     let started = start(json!({
         "taskling": "greenlight", "repo": repo,
         // Longer than tmux takes on a command line.
@@ -1855,6 +1863,8 @@ time.sleep(300)
     assert_eq!(argv[pos + 1], "user");
     let mode = argv.iter().position(|a| a == "--permission-mode").unwrap();
     assert_eq!(argv[mode + 1], "acceptEdits");
+    let model = argv.iter().position(|a| a == "--model").unwrap();
+    assert_eq!(argv[model + 1], "haiku");
     assert!(argv.contains(&"--strict-mcp-config".to_owned()));
     // `--mcp-config` is variadic: the prompt must not follow its value.
     let mcp = argv.iter().position(|a| a == "--mcp-config").unwrap();
@@ -4272,11 +4282,40 @@ fn a_schedule_runs_once_per_slot_and_only_what_the_user_agreed_to() {
     assert!(got["stopped_ms"].is_null(), "{got}");
     call("run.done", json!({ "id": friday })).unwrap();
 
+    // Monday's never finishes: left alone after two hours, stopped after
+    // three, with its work kept.
+    at(MON + 7, 9, 0);
+    wait_for("the next Monday's run", || {
+        last_fire()["slot"]["day"] == MON + 7 && last_fire()["outcome"] == "started"
+    });
+    let stuck = last_fire()["run"].as_str().unwrap().to_owned();
+    let run = wait_started(&home, &stuck);
+    prompted(&home.0, &run);
+    let started_hours_ago = |hours: u64| {
+        let path = home.0.join(format!("runs/{stuck}/run.json"));
+        let mut saved: Value = serde_json::from_str(&fs::read_to_string(&path).unwrap()).unwrap();
+        saved["started_ms"] =
+            json!(run["started_ms"].as_u64().unwrap() - hours * 60 * 60 * 1000 - 60_000);
+        fs::write(&path, saved.to_string()).unwrap();
+    };
+    started_hours_ago(2);
+    at(MON + 7, 9, 1);
+    std::thread::sleep(Duration::from_millis(2500));
+    let status = || call("run.get", json!({ "id": stuck })).unwrap();
+    assert_eq!(status()["status"], "running");
+    started_hours_ago(3);
+    at(MON + 7, 9, 2);
+    wait_for("the stuck run to stop", || status()["status"] == "ended");
+    let got = status();
+    assert_eq!(got["closed"]["why"], "too_long", "{got}");
+    assert!(got["stopped_ms"].is_u64(), "{got}");
+    assert!(Path::new(got["worktree"].as_str().unwrap()).is_dir());
+
     // Cleared: the next weekday passes quietly.
     call("automation.clear", json!({ "name": "greenlight" })).unwrap();
-    at(MON + 7, 9, 0);
+    at(MON + 8, 9, 0);
     std::thread::sleep(Duration::from_millis(1500));
-    assert_eq!(last_fire()["slot"]["day"], MON + 4);
+    assert_eq!(last_fire()["slot"]["day"], MON + 7);
 }
 
 /// A taskling with three clean runs on record, a clock file, and calls
@@ -5431,8 +5470,15 @@ fn a_scheduled_folder_run_closes_when_its_agent_finishes() {
             json!({ "hook_event_name": "Stop", "prompt_id": "p1", "last_assistant_message": "Go at 4 pm." }),
         ],
     );
+    // What its session cost, as Claude Code writes it on its way out.
+    let config = home.0.join(".claude/.claude.json");
+    let mut said: Value = serde_json::from_str(&fs::read_to_string(&config).unwrap()).unwrap();
+    said["projects"][folder.to_string_lossy().as_ref()]["lastSessionId"] = run["session"].clone();
+    said["projects"][folder.to_string_lossy().as_ref()]["lastCost"] = json!(0.0193);
+    fs::write(&config, said.to_string()).unwrap();
     at(MON, 9, 2);
     wait_for("the run to close", || get(&id)["status"] == "ended");
+    wait_for("its cost", || get(&id)["cost_usd"] == json!(0.0193));
     let got = get(&id);
     assert_eq!(got["closed"]["why"], "finished", "{got}");
     assert!(got["stopped_ms"].is_null(), "{got}");

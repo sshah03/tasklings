@@ -211,7 +211,7 @@ test("a recipe whose steps need a gh write says a run would stop there", async (
   const { port, token } = JSON.parse(readFileSync(join(home, "daemon.json"), "utf8"));
   await page.goto(`http://127.0.0.1:${port}/#t=${token}`);
   await page.locator('.session.taskling[data-name="pause-ci"]').click();
-  await expect(page.locator("#gh-writes")).toContainText("`gh workflow disable`");
+  await expect(page.locator("#gh-writes")).toContainText("stop at gh workflow disable.");
   // Reads (gh run list, gh run view) don't count.
   await expect(page.locator("#gh-writes")).not.toContainText("gh run");
 });

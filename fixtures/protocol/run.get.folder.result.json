@@ -9,6 +9,7 @@
       "ms": 1795000090000,
       "why": "finished"
     },
+    "cost_usd": 0.0193,
     "done_when": "The note says when to walk, or that nothing fits.",
     "files": [
       "walk.md"

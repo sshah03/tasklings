@@ -177,6 +177,8 @@ export interface Hatch {
   /** The pass running now, if any. */
   running: 1 | 2 | 3 | null;
   error: { pass: number; message: string } | null;
+  /** What its passes have cost, in dollars at API prices; null when Claude Code hasn't said. */
+  cost_usd: number | null;
   draft: Draft | null;
   questions: Questions | null;
   /** The saved interview, once answered. */
@@ -219,6 +221,8 @@ export interface Taskling {
   name: string;
   version: number;
   engine: "claude" | "codex" | "either";
+  /** The model its runs use, as `claude --model` takes it; absent means the user's default. */
+  model?: string;
   description: string;
   done_when: string;
   steps: string[];
@@ -302,6 +306,8 @@ export interface RunRecord {
   unclean?: Unclean[];
   /** A folder run's own folder: where what it wrote stays. */
   output?: string;
+  /** See `Run.cost_usd`. */
+  cost_usd?: number;
 }
 
 /** A taskling's runs over the last `days` days, and its latest run. */
@@ -329,7 +335,8 @@ export type Section =
   | "tools"
   | "assumed"
   | "trigger"
-  | "engine";
+  | "engine"
+  | "model";
 
 /** One version of a taskling, newest first. */
 export interface VersionRow {
@@ -622,7 +629,8 @@ export interface Run {
   done_ms?: number;
   /** A run nobody watched that Tasklings closed: its agent finished (for a
    * repository run, without asking to publish), or it waited at a prompt
-   * nobody could answer, or ran over an hour. */
+   * nobody could answer, or ran too long (an hour in a folder, three in a
+   * repository). */
   closed?: { ms: number; why: "finished" | "waiting" | "too_long" };
   /** The user's note for this run, added to its prompt. */
   note?: string;
@@ -631,6 +639,9 @@ export interface Run {
   look?: Look;
   /** Its first finished publication. */
   published?: Publication;
+  /** What it cost, in dollars at API prices, as Claude Code counted it: once
+   * it has ended, when that's known. */
+  cost_usd?: number;
   started_by: StartedBy;
   /** Its send-backs are traced (older runs can't be judged clean). */
   traced?: boolean;

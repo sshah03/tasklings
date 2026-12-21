@@ -157,7 +157,7 @@ test("library messages match the TS types", () => {
 
   // Versions, runs, stats and exports, as the page reads them.
   const full: Methods["taskling.get"]["result"] = got;
-  const sections: Section[] = ["description", "steps", "done_when", "inputs", "rules", "checkpoints", "never", "publish", "tools", "assumed", "trigger", "engine"];
+  const sections: Section[] = ["description", "steps", "done_when", "inputs", "rules", "checkpoints", "never", "publish", "tools", "assumed", "trigger", "engine", "model"];
   for (const row of full.history) {
     expect(typeof row.version).toBe("number");
     expect(row.saved_ms === null || typeof row.saved_ms === "number").toBe(true);

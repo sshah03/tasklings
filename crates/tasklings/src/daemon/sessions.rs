@@ -200,7 +200,6 @@ fn summary(state: &mut State, path: &Path) -> Option<Summary> {
     Some(summary)
 }
 
-/// The sessions recorded in terminal `term` (from the sidebar's cache).
 /// The sessions of terminal `term`, from the summaries (kept current by
 /// `refresh` at start, on every tick before automation, and before a run's
 /// verdict is fixed).
@@ -218,21 +217,14 @@ pub fn in_terminal(state: &State, term: &str) -> Vec<String> {
 /// their traces, whatever tmux is doing.
 pub fn refresh(state: &mut State) -> Vec<(String, Summary)> {
     let mut traced: Vec<(String, Summary)> = Vec::new();
-    let files = trace_files(&state.base);
+    let files: BTreeMap<String, PathBuf> = trace_files(&state.base)
+        .into_iter()
+        .filter_map(|p| Some((p.file_stem()?.to_string_lossy().into_owned(), p)))
+        .collect();
     // Forget traces that are gone.
-    state.summaries.retain(|id, _| {
-        files.iter().any(|p| {
-            p.file_stem()
-                .is_some_and(|s| s.to_string_lossy() == id.as_str())
-        })
-    });
-    for path in files {
+    state.summaries.retain(|id, _| files.contains_key(id));
+    for (id, path) in files {
         if let Some(summary) = summary(state, &path) {
-            let id = path
-                .file_stem()
-                .unwrap_or_default()
-                .to_string_lossy()
-                .into_owned();
             traced.push((id, summary));
         }
     }

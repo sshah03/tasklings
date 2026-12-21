@@ -9,8 +9,9 @@ import type { Automation, Browser, ExportFile, Fire, SessionEntry, When, Looseni
 import type { Daemon } from "../rpc.js";
 import { h, svg } from "./elements.js";
 import type { Child } from "./elements.js";
-import { ago, lastRun, recentRuns, RESULT } from "./home.js";
+import { ago, dollars, lastRun, recentRuns, RESULT } from "./home.js";
 import { lookPicks, mascot } from "./look.js";
+import { inline } from "./prose.js";
 
 type Got = Methods["taskling.get"]["result"];
 
@@ -101,6 +102,9 @@ function otherwise(mode: string | null): Child {
 }
 const STARTS: Record<Taskling["trigger"]["kind"], string> = { manual: "When you run it", schedule: "On a schedule", event: "On an event" };
 const ENGINE: Record<Taskling["engine"], string> = { claude: "Claude Code", codex: "Codex", either: "Claude Code or Codex" };
+/** Models to pick from: Claude Code's aliases, each its latest. */
+const MODELS: [string, string][] = [["fable", "Fable"], ["opus", "Opus"], ["sonnet", "Sonnet"], ["haiku", "Haiku"]];
+const modelName = (model?: string): string => (model ? (MODELS.find(([alias]) => alias === model)?.[1] ?? model) : "Your Claude Code default");
 /** A recipe's parts, as a history row names them. */
 const SECTION: Record<Section, string> = {
   description: "description",
@@ -115,6 +119,7 @@ const SECTION: Record<Section, string> = {
   assumed: "assumptions",
   trigger: "trigger",
   engine: "agent",
+  model: "model",
 };
 const sections = (list: Section[]) => {
   const words = list.map((s) => SECTION[s]);
@@ -278,6 +283,8 @@ function field(t: Taskling, section: Section): string[] {
       return [t.trigger.kind];
     case "engine":
       return [t.engine];
+    case "model":
+      return [modelName(t.model)];
   }
 }
 
@@ -341,7 +348,7 @@ export class TasklingPage {
   private mode: Mode = "view";
   /** A recipe that doesn't load: removing it is being confirmed. */
   private confirmBroken = false;
-  private draft: { steps: string[]; rules: string[]; done_when: string; publish: Publish; sites: string[]; actions: Browser["actions"] } = { steps: [], rules: [], done_when: "", publish: "pr", sites: [], actions: "ask" };
+  private draft: { steps: string[]; rules: string[]; done_when: string; publish: Publish; model: string; sites: string[]; actions: Browser["actions"] } = { model: "", steps: [], rules: [], done_when: "", publish: "pr", sites: [], actions: "ask" };
   private look: Look | null = null;
   private error: string | null = null;
   /** Saved, but something after the save went wrong (e.g. the export). */
@@ -560,7 +567,7 @@ export class TasklingPage {
         "div",
         { class: "facts" },
         fact("Starts", ...this.startsFact(t)),
-        fact("Runs on", ENGINE[t.engine]),
+        fact("Runs on", ENGINE[t.engine], t.model ? modelName(t.model) : ""),
         fact(
           `Last ${this.got!.stats.days} days`,
           recentRuns(this.got!.stats, t.place),
@@ -573,7 +580,7 @@ export class TasklingPage {
         ? h(
             "p",
             { class: "flat warn", id: "gh-writes" },
-            `A run can only read with gh, so it would stop at ${this.got!.gh_writes.map((c) => `\`${c}\``).join(", ")}. Do that step yourself, or edit the recipe.`,
+            ...inline(`A run can only read with gh, so it would stop at ${this.got!.gh_writes.map((c) => `\`${c}\``).join(", ")}. Do that step yourself, or edit the recipe.`),
           )
         : null,
       ...(this.picking ? [this.pickerView(t)] : []),
@@ -582,14 +589,14 @@ export class TasklingPage {
       section(
         "Recipe",
         `Version ${t.version}${history.length > 1 ? ` · ${history.length - 1} earlier` : ""}`,
-        h("ol", { class: "steps" }, ...t.steps.map((step) => h("li", {}, h("span", {}, step)))),
+        h("ol", { class: "steps" }, ...t.steps.map((step) => h("li", {}, h("span", {}, ...inline(step))))),
       ),
-      section("Done when", null, h("p", { class: "flat" }, t.done_when)),
+      section("Done when", null, h("p", { class: "flat" }, ...inline(t.done_when))),
       t.rules?.length
         ? section(
             "Rules",
             null,
-            list(t.rules.map((r) => h("span", {}, r.text, r.learned_from ? h("span", { class: "mark" }, `turn ${r.learned_from.turn}`) : null))),
+            list(t.rules.map((r) => h("span", {}, ...inline(r.text), r.learned_from ? h("span", { class: "mark" }, `turn ${r.learned_from.turn}`) : null))),
           )
         : null,
       t.inputs?.length
@@ -599,7 +606,7 @@ export class TasklingPage {
       section(
         "Assumed, not asked",
         null,
-        t.assumed?.length ? h("ul", { class: "assume" }, ...t.assumed.map((a) => h("li", {}, a))) : h("p", { class: "flat c2" }, "Nothing assumed."),
+        t.assumed?.length ? h("ul", { class: "assume" }, ...t.assumed.map((a) => h("li", {}, ...inline(a)))) : h("p", { class: "flat c2" }, "Nothing assumed."),
       ),
       this.exportsSection(),
       this.historySection(t, source ?? null),
@@ -1104,7 +1111,7 @@ export class TasklingPage {
         h(
           "table",
           {},
-          h("thead", {}, h("tr", {}, h("th", {}, "Started"), h("th", {}, "Version"), h("th", {}, "Result"), h("th", {}, "Clean"), h("th", {}, "Went to"), h("th", { class: "num" }, "Time"), h("th", {}))),
+          h("thead", {}, h("tr", {}, h("th", {}, "Started"), h("th", {}, "Version"), h("th", {}, "Result"), h("th", {}, "Clean"), h("th", {}, "Went to"), h("th", { class: "num" }, "Time"), h("th", { class: "num", title: "At API prices, as Claude Code counted it" }, "Cost"), h("th", {}))),
           h(
             "tbody",
             {},
@@ -1127,6 +1134,7 @@ export class TasklingPage {
                       : (r.published?.to ?? r.branch),
                 ),
                 h("td", { class: "mono num" }, duration(r.started_ms, r.ended_ms)),
+                h("td", { class: "mono num" }, r.cost_usd === undefined ? "—" : dollars(r.cost_usd)),
                 h(
                   "td",
                   { class: "act" },
@@ -1237,7 +1245,7 @@ export class TasklingPage {
   }
 
   private startEdit(t: Taskling): void {
-    this.draft = { steps: [...t.steps], rules: (t.rules ?? []).map((r) => r.text), done_when: t.done_when, publish: t.publish ?? "pr", sites: [...(t.tools.browser?.sites ?? [])], actions: t.tools.browser?.actions ?? "ask" };
+    this.draft = { steps: [...t.steps], rules: (t.rules ?? []).map((r) => r.text), done_when: t.done_when, publish: t.publish ?? "pr", model: t.model ?? "", sites: [...(t.tools.browser?.sites ?? [])], actions: t.tools.browser?.actions ?? "ask" };
     this.mode = "edit";
     this.render();
   }
@@ -1265,6 +1273,11 @@ export class TasklingPage {
     const done = h("input", { type: "text", "aria-label": "Done when" }) as HTMLInputElement;
     done.value = this.draft.done_when;
     done.addEventListener("input", () => (this.draft.done_when = done.value));
+    const model = h("select", { id: "edit-model", "aria-label": "Model", onchange: (e) => (this.draft.model = (e.target as HTMLSelectElement).value) }) as HTMLSelectElement;
+    // One set by hand in the file (a full name) stays a choice.
+    const own = t.model && !MODELS.some(([alias]) => alias === t.model) ? [t.model] : [];
+    for (const value of ["", ...MODELS.map(([alias]) => alias), ...own]) model.append(h("option", { value }, modelName(value)));
+    model.value = this.draft.model;
     const save = () =>
       this.act(async () => {
         const rules = this.draft.rules.map((s) => s.trim()).filter(Boolean);
@@ -1278,6 +1291,8 @@ export class TasklingPage {
           tools: { ...t.tools, browser: browserEdited(this.draft.sites, this.draft.actions) },
         };
         if (!edited.tools.browser) delete edited.tools.browser;
+        if (this.draft.model) edited.model = this.draft.model;
+        else delete edited.model;
         const saved = await this.daemon.call("taskling.save", { name: t.name, taskling: edited });
         if (saved.export_error) this.warning = saved.export_error;
       });
@@ -1285,6 +1300,7 @@ export class TasklingPage {
       h("div", { class: "fld" }, h("h2", {}, "Steps"), h("p", {}, "Saving makes a new version; the old one is kept."), list(this.draft.steps, "step")),
       h("div", { class: "fld" }, h("h2", {}, "Rules"), list(this.draft.rules, "rule")),
       h("div", { class: "fld" }, h("h2", {}, "Done when"), done),
+      h("div", { class: "fld" }, h("h2", {}, "Model"), h("p", {}, "What its runs use. A smaller one costs less; check that it still does the job."), model),
       h(
         "div",
         { class: "fld" },

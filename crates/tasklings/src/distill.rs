@@ -12,7 +12,7 @@ use std::process::{Command, Stdio};
 use anyhow::{Context, bail};
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
+use serde_json::{Value, json};
 use tasklings_core::distill::{
     self, Answers, DRAFT_SCHEMA, Draft, Problem, QUESTIONS_SCHEMA, Questions,
 };
@@ -405,6 +405,35 @@ fn ask<T: DeserializeOwned + Serialize>(
     }
 }
 
+/// What each try of an attempt's passes cost, a JSON line each: a rejected
+/// one was paid for too.
+const COSTS_FILE: &str = "costs.jsonl";
+
+/// Notes what a try cost. The recipe matters more: failing to is only logged.
+fn add_cost(source: &Source, pass: u8, usd: f64) {
+    let path = source.drafts.join(COSTS_FILE);
+    let written = fs::create_dir_all(&source.drafts).and_then(|()| {
+        fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(&path)?
+            .write_all(format!("{}\n", json!({ "pass": pass, "usd": usd })).as_bytes())
+    });
+    if let Err(err) = written {
+        eprintln!("tasklings: writing {}: {err}", path.display());
+    }
+}
+
+/// What the attempt in `dir` has cost so far, in dollars at API prices, as
+/// Claude Code counted it; `None` when it never said, or the file can't be
+/// read whole.
+pub fn cost(dir: &Path) -> Option<f64> {
+    let text = fs::read_to_string(dir.join(COSTS_FILE)).ok()?;
+    text.lines()
+        .map(|line| serde_json::from_str::<Value>(line).ok()?["usd"].as_f64())
+        .sum()
+}
+
 /// One try of a pass: its value, or what was wrong with it (each problem
 /// once) and the error to give if it isn't tried again.
 type Tried<T> = Result<T, (Vec<String>, anyhow::Error)>;
@@ -427,6 +456,9 @@ fn ask_once<T: DeserializeOwned + Serialize>(
             "tasklings: pass {pass} took {:.1}s and cost ${cost:.4}",
             ms as f64 / 1000.0
         );
+    }
+    if let Some(cost) = reply.cost_usd {
+        add_cost(source, pass, cost);
     }
     let rejected = |why: String| -> anyhow::Error {
         match save(source, &format!("pass{pass}.rejected.json"), &reply.output) {
@@ -659,7 +691,6 @@ pub fn decode(stdout: &str) -> anyhow::Result<Reply> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use serde_json::json;
 
     fn fixture(name: &str) -> String {
         let path = Path::new(env!("CARGO_MANIFEST_DIR"))

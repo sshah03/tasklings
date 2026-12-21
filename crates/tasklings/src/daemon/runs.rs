@@ -225,6 +225,10 @@ pub struct Run {
     /// removed (runs from before this show the default).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub look: Option<tasklings_core::spec::Look>,
+    /// What it cost, in dollars at API prices, as Claude Code counted it
+    /// (`read_costs`). Absent when that isn't known, never a guess.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cost_usd: Option<f64>,
 }
 
 /// When and why Tasklings closed a run nobody was watching.
@@ -243,13 +247,29 @@ pub enum Closure {
     Finished,
     /// It stopped at a permission prompt nobody could answer.
     Waiting,
-    /// It ran past `UNWATCHED_LIMIT`.
+    /// It ran past its limit (`unwatched_limit`).
     TooLong,
 }
 
-/// How long a folder run nobody is watching may take before it's stopped:
-/// the walk and paper runs took one or two minutes.
-const UNWATCHED_LIMIT: Duration = Duration::from_secs(60 * 60);
+/// How long a run nobody is watching may take before it's stopped, so a
+/// stuck one doesn't spend the user's login all day. In a folder: the walk
+/// and paper runs took one or two minutes.
+const UNWATCHED_FOLDER_LIMIT: Duration = Duration::from_secs(60 * 60);
+/// In a repository, until it asks to publish: longer, since it may build and
+/// test a large project, or fix what its checkpoint refused.
+const UNWATCHED_REPO_LIMIT: Duration = Duration::from_secs(3 * 60 * 60);
+
+fn unwatched_limit(run: &Run) -> Duration {
+    match run.folder {
+        Some(_) => UNWATCHED_FOLDER_LIMIT,
+        None => UNWATCHED_REPO_LIMIT,
+    }
+}
+
+/// How long after a run's terminal closes its cost is looked for: Claude
+/// Code writes it on its way out, 0.6 s after the terminal was closed
+/// (measured with 2.1.354).
+const COST_WAIT: Duration = Duration::from_secs(10);
 
 /// Where a folder run works: the folder the user picked, where its pane
 /// starts (so Claude Code's trust in it holds from run to run), and the
@@ -315,7 +335,7 @@ pub enum RunResult {
 
 /// One run, for a taskling's runs table and its stats. Also the line its
 /// ledger keeps once the run is removed.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Record {
     /// The line format.
@@ -352,6 +372,9 @@ pub struct Record {
     /// A folder run's own folder: where what it wrote stays.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub output: Option<String>,
+    /// See `Run::cost_usd`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cost_usd: Option<f64>,
 }
 
 /// The rules `clean` is judged by now: 2 needs the run's own prompt in its
@@ -442,6 +465,7 @@ fn record(state: &State, run: &Run, status: &str) -> Record {
         branch: run.branch.clone(),
         published,
         output: run.folder.as_ref().map(|f| f.output.clone()),
+        cost_usd: run.cost_usd,
     }
 }
 
@@ -960,6 +984,7 @@ pub fn start(state: &mut State, name: &str, start: Start<'_>) -> Result<Value, E
         closed: None,
         note: note.to_owned(),
         look: taskling.look.clone(),
+        cost_usd: None,
         done_when: taskling.done_when.clone(),
         published: None,
         started_by,
@@ -1108,6 +1133,7 @@ fn start_in_folder(
         closed: None,
         note: note.to_owned(),
         look: taskling.look.clone(),
+        cost_usd: None,
         done_when: taskling.done_when.clone(),
         published: None,
         started_by,
@@ -1395,6 +1421,9 @@ fn start_pane(
         "--setting-sources".into(),
         SETTING_SOURCES.into(),
     ];
+    if let Some(model) = &taskling.model {
+        argv.extend(["--model".into(), model.clone()]);
+    }
     // Whether a hook's deny holds under `bypassPermissions` is unmeasured,
     // so a run never starts in it; every other default mode is the user's
     // choice.
@@ -1691,6 +1720,74 @@ fn trusted(config: &Path, root: &Path) -> anyhow::Result<bool> {
     Ok([root, real.as_path()].iter().any(|path| {
         value["projects"][path.to_string_lossy().as_ref()]["hasTrustDialogAccepted"] == true
     }))
+}
+
+/// What session `id` cost, in dollars, from the text of Claude Code's global
+/// config. It keeps only each project's latest session (every worktree of a
+/// repository shares one entry), written as that session exits. Pinned by
+/// `fixtures/claude-2.1.354/global-config.json`.
+fn session_cost(config: &str, id: &str) -> Option<f64> {
+    let value: Value = serde_json::from_str(config).ok()?;
+    value["projects"]
+        .as_object()?
+        .values()
+        .find(|p| p["lastSessionId"] == id)?["lastCost"]
+        .as_f64()
+}
+
+/// The terminal `session` closed: if it was a run's, its cost is looked for
+/// from the next tick on.
+pub fn terminal_closed(state: &mut State, session: &str) {
+    let runs = match every_run(state) {
+        Ok(runs) => runs,
+        Err(err) => {
+            eprintln!("tasklings: finding a closed terminal's run: {err}");
+            return;
+        }
+    };
+    if let Some(run) = runs.into_iter().find(|r| r.session == session) {
+        let until = now_ms() + COST_WAIT.as_millis() as u64;
+        state.costs_due.insert(run.id, until);
+    }
+}
+
+/// Records what the runs that just ended cost, once Claude Code has written
+/// it. Returns the ones recorded. A run with a `/clear` in it is left
+/// without one: Claude Code starts counting again there, so its figure
+/// would be too low.
+pub fn read_costs(state: &mut State) -> Vec<String> {
+    if state.costs_due.is_empty() {
+        return Vec::new();
+    }
+    // Not there or unreadable: tried again next tick, until the wait is up.
+    let config = fs::read_to_string(store::claude_global_config_path(&state.home));
+    let now = now_ms();
+    let mut recorded = Vec::new();
+    for (id, until) in std::mem::take(&mut state.costs_due) {
+        // Removed meanwhile: nothing to record it on.
+        let Ok(mut run) = read(state, &id) else {
+            continue;
+        };
+        let cost = config
+            .as_deref()
+            .ok()
+            .and_then(|text| session_cost(text, &run.session));
+        match cost {
+            Some(_) if super::sessions::in_terminal(state, &run.session).len() > 1 => {}
+            Some(cost) => {
+                run.cost_usd = Some(cost);
+                match save(state, &run) {
+                    Ok(()) => recorded.push(id),
+                    Err(err) => eprintln!("tasklings: run {id}: saving its cost: {err:#}"),
+                }
+            }
+            None if now < until => {
+                state.costs_due.insert(id, until);
+            }
+            None => {}
+        }
+    }
+    recorded
 }
 
 /// Reads the user's Claude Code settings. A file that exists but can't be
@@ -2254,7 +2351,7 @@ pub fn stop(state: &mut State, id: &str) -> Result<Value, ErrorKind> {
 /// Ends the runs nobody is watching that are through: Tasklings closes the
 /// terminal once the agent finishes its turn (what it wrote stays, and
 /// whether it did its job is the user's call), and stops one that waits at
-/// a prompt nobody can answer or runs past `UNWATCHED_LIMIT`. A repository
+/// a prompt nobody can answer or runs past `unwatched_limit`. A repository
 /// run normally ends at its checkpoint, and is left alone once it has asked
 /// to publish: from then on it waits for the user, who may send it back.
 /// One that finished without asking (no remote, nothing to commit) is
@@ -2321,11 +2418,7 @@ fn close_why(state: &State, run: &Run) -> anyhow::Result<Option<Closure>> {
     }) {
         return Ok(None);
     }
-    // A repository run has no time limit: it may be fixing what its
-    // checkpoint refused, and it was never stopped for time before.
-    if run.folder.is_some()
-        && now_ms().saturating_sub(run.started_ms) > UNWATCHED_LIMIT.as_millis() as u64
-    {
+    if now_ms().saturating_sub(run.started_ms) > unwatched_limit(run).as_millis() as u64 {
         return Ok(Some(Closure::TooLong));
     }
     let session = session?;
@@ -3169,4 +3262,24 @@ pub fn now_ms() -> u64 {
         .duration_since(UNIX_EPOCH)
         .expect("clock is after 1970")
         .as_millis() as u64
+}
+
+#[cfg(test)]
+mod tests {
+    use super::session_cost;
+
+    #[test]
+    fn a_cost_is_the_named_sessions_or_nothing() {
+        let config = include_str!("../../../../fixtures/claude-2.1.354/global-config.json");
+        assert_eq!(
+            session_cost(config, "46a00a0e-8786-4cd6-bebc-1a6aa8b07ba5"),
+            Some(0.0012912300000000002)
+        );
+        // Another session has ended in that project since.
+        assert_eq!(
+            session_cost(config, "9b1c0d2e-3f4a-4b5c-8d6e-7f8091a2b3c4"),
+            None
+        );
+        assert_eq!(session_cost("{", "x"), None);
+    }
 }

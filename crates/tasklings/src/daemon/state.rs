@@ -42,6 +42,9 @@ pub struct State {
     pub publishing: BTreeSet<String>,
     /// Runs whose worktree and agent a start job is still setting up.
     pub starting: BTreeSet<String>,
+    /// Runs whose terminal just closed, and until when (Unix ms) their cost
+    /// is looked for (`runs::read_costs`).
+    pub costs_due: BTreeMap<String, u64>,
     /// The minute automation last checked for due slots (it checks once a
     /// minute).
     pub automation_checked: Option<tasklings_core::schedule::Slot>,

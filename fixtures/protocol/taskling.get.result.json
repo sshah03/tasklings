@@ -68,7 +68,7 @@
       "poll_error": null,
       "stale": false
     },
-    "digest": "52e2269ce5f44704",
+    "digest": "eec2655f1e973ea5",
     "exports": {
       "dropped_tools": [
         "Bash(git push*)"
@@ -128,6 +128,7 @@
       {
         "branch": "tl/greenlight/a5f6fcaf",
         "clean": false,
+        "cost_usd": 0.42,
         "ended_ms": 1795000720000,
         "id": "a5f6fcaf",
         "judged": 3,
@@ -163,6 +164,7 @@
       "last": {
         "branch": "tl/greenlight/a5f6fcaf",
         "clean": false,
+        "cost_usd": 0.42,
         "ended_ms": 1795000720000,
         "id": "a5f6fcaf",
         "judged": 3,
@@ -223,6 +225,7 @@
             "shell": "#E2B13C",
             "species": "moth"
           },
+          "model": "haiku",
           "name": "fix-tests",
           "never": {
             "commands": [],
@@ -299,6 +302,7 @@
         "shell": "#E2B13C",
         "species": "moth"
       },
+      "model": "haiku",
       "name": "fix-tests",
       "never": {
         "commands": [],

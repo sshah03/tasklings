@@ -5,7 +5,8 @@
 //!
 //! Files: `hatch.json` (the frozen source), `pass1.json`, `draft.json` (the
 //! user's edits), `pass2.json`, `interview.json`, `pass3.json`,
-//! `installed.json`, and `passN.error.json` when a pass fails.
+//! `installed.json`, `costs.jsonl` (what each try cost), and
+//! `passN.error.json` when a pass fails.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -195,6 +196,7 @@ pub fn snapshot(state: &State, id: &str) -> Result<Value, ErrorKind> {
         "stage": stage.name(),
         "running": running,
         "error": error,
+        "cost_usd": passes::cost(&dir),
         "draft": current_draft(&dir)?,
         "questions": read_json::<Questions>(&dir.join("pass2.json"))?,
         "answers": interview.map(|i| i["answers"].clone()),

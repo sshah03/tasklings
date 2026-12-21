@@ -66,7 +66,7 @@ pub struct LeftOut {
 }
 
 /// The recipe a Teach proposal makes: its text and guards on the current
-/// recipe's identity and permissions. Name, version, engine, look, trigger
+/// recipe's identity and permissions. Name, version, engine, model, look, trigger
 /// and pre-approved tools stay as they are: the model never chooses them. A
 /// rule kept word for word keeps where it was learned; a new one cites
 /// nothing (`learned_from` points into the hatch session, not this one).
@@ -74,6 +74,7 @@ pub fn taught(current: &Taskling, proposal: &Draft) -> Taskling {
     let mut t = proposal.to_taskling(current.engine);
     t.name = current.name.clone();
     t.version = current.version;
+    t.model = current.model.clone();
     t.look = current.look.clone();
     t.trigger = current.trigger.clone();
     t.tools = current.tools.clone();
@@ -286,6 +287,7 @@ impl Draft {
             name: self.name.clone(),
             version: 1,
             engine,
+            model: None,
             description: self.description.clone(),
             done_when: self.done_when.clone(),
             steps: self.steps.iter().map(|s| s.text.clone()).collect(),

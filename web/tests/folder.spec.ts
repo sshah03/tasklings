@@ -134,3 +134,47 @@ test("a folder run shows what it wrote and said, and leaves the user's files", a
   await page.locator('.session.taskling[data-name="walk"]').click();
   await expect(page.locator(".facts")).toContainText("1 of 1 done");
 });
+
+test("inside the desktop app, a run that ends on its own says so once", async ({ page }) => {
+  // Its own daemon clock, so the schedule comes due: 2026-11-16, a Monday, is day 20773.
+  const clock = join(home, "clock");
+  const at = (minute: number) => writeFileSync(clock, `20773 ${minute}`);
+  at(8 * 60 + 58);
+  tasklings("stop");
+  Object.assign(env, { TASKLINGS_CLOCK_FILE: clock });
+  mkdirSync(env.CLAUDE_CONFIG_DIR, { recursive: true });
+  writeFileSync(join(env.CLAUDE_CONFIG_DIR, ".claude.json"), JSON.stringify({ projects: { [walks]: { hasTrustDialogAccepted: true } } }));
+  const { digest } = JSON.parse(tasklings("rpc", "taskling.get", JSON.stringify({ name: "walk" })));
+  const automation = { version: 1, digest, folder: walks, force: true, when: { schedule: { at: "09:00", days: ["mon"] } } };
+  tasklings("rpc", "automation.set", JSON.stringify({ name: "walk", automation }));
+
+  const { port, token } = JSON.parse(readFileSync(join(env.TASKLINGS_HOME, "daemon.json"), "utf8"));
+  await page.addInitScript(() => {
+    const asked: [string, unknown][] = [];
+    (window as unknown as { asked: typeof asked }).asked = asked;
+    (window as unknown as { __TAURI__: object }).__TAURI__ = {
+      core: { invoke: async (command: string, args?: unknown) => void asked.push([command, args]) },
+    };
+  });
+  await page.goto(`http://127.0.0.1:${port}/#t=${token}`);
+  await expect(page.locator('.session.taskling[data-name="walk"]')).toBeVisible();
+  const asked = async (what: string) =>
+    (await page.evaluate(() => (window as unknown as { asked: [string, unknown][] }).asked)).filter(([c]) => c === what).map(([, args]) => args);
+
+  at(9 * 60);
+  const runs = () => JSON.parse(tasklings("rpc", "run.list")).runs;
+  await expect.poll(() => runs()[0]?.status).toBe("running");
+  traced(runs()[0].session, [
+    { hook_event_name: "UserPromptSubmit", prompt_id: "p1", prompt: "Run walk" },
+    { hook_event_name: "Stop", prompt_id: "p1", last_assistant_message: "Leave at 4:00 pm." },
+  ]);
+  expect(await asked("notify")).toEqual([]);
+  at(9 * 60 + 1);
+  await expect.poll(() => asked("notify")).toEqual([{ title: "walk finished", body: "Open Tasklings to see what it did." }]);
+  // News, not something waiting: the Dock badge doesn't count it.
+  expect((await asked("attention")).pop()).toEqual({ count: 0 });
+  // Marking it done sends the run again; it isn't news twice.
+  tasklings("rpc", "run.done", JSON.stringify({ id: runs()[0].id }));
+  await expect(page.locator(".session .dot")).toHaveCount(0);
+  expect(await asked("notify")).toHaveLength(1);
+});

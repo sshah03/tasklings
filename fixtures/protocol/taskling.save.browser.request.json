@@ -33,6 +33,7 @@
         "shell": "#E2B13C",
         "species": "moth"
       },
+      "model": "haiku",
       "name": "fix-tests",
       "never": {
         "commands": [],

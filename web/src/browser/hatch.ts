@@ -10,7 +10,9 @@ import type { Answer, Change, Draft, Hatch, SessionDetail, SessionEntry } from "
 import type { Daemon } from "../rpc.js";
 import { h, svg } from "./elements.js";
 import type { Child } from "./elements.js";
+import { dollars } from "./home.js";
 import { lookPicks } from "./look.js";
+import { inline } from "./prose.js";
 import { permissionsTable } from "./taskling.js";
 
 /** The hatch's scrolling panes: the session on the left, the step on the right. */
@@ -488,7 +490,7 @@ export class HatchFlow {
             requestAnimationFrame(fit);
             return box;
           })()
-        : h("span", { class: "tt" }, row.text);
+        : h("span", { class: "tt" }, ...inline(row.text));
       const move = (to: number) => () => {
         const [moved] = this.rows.splice(i, 1);
         this.rows.splice(to, 0, moved!);
@@ -563,7 +565,7 @@ export class HatchFlow {
       const options = q.options.map((o, oi) => {
         const radio = h("input", { type: "radio", name: `q${qi}`, "data-key": `q${qi}-${oi}`, onchange: choose({ option: oi + 1 }) }) as HTMLInputElement;
         radio.checked = !!current && "option" in current && current.option === oi + 1;
-        return h("label", {}, radio, h("span", {}, o.label, q.recommended === oi + 1 ? h("span", { class: "sug" }, " suggested") : null, h("small", {}, o.detail)));
+        return h("label", {}, radio, h("span", {}, ...inline(o.label), q.recommended === oi + 1 ? h("span", { class: "sug" }, " suggested") : null, h("small", {}, ...inline(o.detail))));
       });
       const otherOn = !!current && "other" in current;
       const other = h("input", { type: "radio", name: `q${qi}`, "data-key": `q${qi}-other`, onchange: choose({ other: "" }) }) as HTMLInputElement;
@@ -582,7 +584,7 @@ export class HatchFlow {
       return h(
         "div",
         { class: "q", role: "radiogroup", "aria-label": q.text },
-        h("h2", {}, q.text, q.topic === "gates" ? h("span", { class: "req" }, " required") : null),
+        h("h2", {}, ...inline(q.text), q.topic === "gates" ? h("span", { class: "req" }, " required") : null),
         h("div", { class: "opts" }, ...options, h("label", {}, other, h("span", {}, "Other")), otherText),
       );
     });
@@ -646,10 +648,10 @@ export class HatchFlow {
       h(
         "tbody",
         {},
-        h("tr", {}, h("td", {}, "Steps"), h("td", {}, h("ol", { class: "assume" }, ...final.steps.map((s) => h("li", {}, s.text))))),
-        h("tr", {}, h("td", {}, "Rules"), h("td", {}, final.rules.length ? h("ul", { class: "assume" }, ...final.rules.map((r) => h("li", {}, r.text))) : "—")),
+        h("tr", {}, h("td", {}, "Steps"), h("td", {}, h("ol", { class: "assume" }, ...final.steps.map((s) => h("li", {}, ...inline(s.text)))))),
+        h("tr", {}, h("td", {}, "Rules"), h("td", {}, final.rules.length ? h("ul", { class: "assume" }, ...final.rules.map((r) => h("li", {}, ...inline(r.text)))) : "—")),
         h("tr", {}, h("td", {}, "Inputs"), h("td", { class: "mono" }, final.inputs.map((i) => `{${i.name}} = ${i.default}`).join(", ") || "—")),
-        h("tr", {}, h("td", {}, "Done when"), h("td", {}, final.done_when)),
+        h("tr", {}, h("td", {}, "Done when"), h("td", {}, ...inline(final.done_when))),
         // A repository is the usual place and goes unsaid.
         this.attempt?.place === "folder"
           ? h("tr", { id: "place" }, h("td", {}, "Works in"), h("td", {}, "A folder you pick when you run it. The session wasn't in a git repository, so runs don't use git."))
@@ -735,10 +737,10 @@ export class HatchFlow {
         ? h(
             "p",
             { class: "flat warn", id: "gh-writes" },
-            `A run can only read with gh, so it would stop at ${this.attempt.gh_writes.map((c) => `\`${c}\``).join(", ")}. It still works as a skill you run yourself.`,
+            ...inline(`A run can only read with gh, so it would stop at ${this.attempt.gh_writes.map((c) => `\`${c}\``).join(", ")}. It still works as a skill you run yourself.`),
           )
         : null,
-      final.assumed.length ? h("div", { class: "fld" }, h("h2", {}, "Assumed, not asked"), h("ul", { class: "assume" }, ...final.assumed.map((a) => h("li", {}, a)))) : null,
+      final.assumed.length ? h("div", { class: "fld" }, h("h2", {}, "Assumed, not asked"), h("ul", { class: "assume" }, ...final.assumed.map((a) => h("li", {}, ...inline(a))))) : null,
     ];
   }
 
@@ -774,7 +776,7 @@ export class HatchFlow {
       { class: "fld changes" },
       h("summary", {}, `Your answers changed ${changes.length === 1 ? "1 thing" : `${changes.length} things`} in the recipe you reviewed`),
       h("p", {}, "Reworded steps show as removed and added."),
-      h("ul", { class: "assume" }, ...changes.map((c) => h("li", {}, line(c)))),
+      h("ul", { class: "assume" }, ...changes.map((c) => h("li", {}, ...inline(line(c))))),
     );
   }
 
@@ -797,6 +799,7 @@ export class HatchFlow {
           h("tr", {}, h("td", {}, "Starts"), h("td", {}, `When you run it: /${installed?.name ?? this.name} in Claude Code.`)),
           h("tr", {}, h("td", {}, "Steps"), h("td", {}, [count(final?.steps.length, "step"), count(final?.rules.length, "rule"), count(final?.checkpoints.length, "checkpoint")].join(", "))),
           h("tr", {}, h("td", {}, "Saved"), h("td", {}, installed?.spec ?? "")),
+          this.attempt?.cost_usd != null ? h("tr", { id: "hatch-cost" }, h("td", {}, "Cost"), h("td", {}, `${dollars(this.attempt.cost_usd)} to hatch, at API prices`)) : null,
         ),
       ),
     ];

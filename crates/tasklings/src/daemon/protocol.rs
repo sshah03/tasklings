@@ -1098,6 +1098,7 @@ mod tests {
                         closed: None,
                         note: String::new(),
                         look: Some(tasklings_core::spec::Look { species: "moth".into(), body: "#3E8E86".into(), shell: "#E2B13C".into(), pattern: "dots".into(), eyes: "round".into() }),
+                        cost_usd: None,
                     }, "running", false)] }),
                 ),
             ),
@@ -1161,6 +1162,7 @@ mod tests {
                         }),
                         note: "I'm free after 3 today.".into(),
                         look: None,
+                        cost_usd: Some(0.0193),
                     }, "ended", false);
                     run["reply"] = json!("Leave at 4:00 pm. No backup: noon to 3 pm are too windy.");
                     run["files"] = json!(["walk.md"]);
@@ -1272,6 +1274,7 @@ mod tests {
                             closed: None,
                             note: String::new(),
                             look: None,
+                            cost_usd: None,
                         },
                         "running",
                         false,
@@ -1600,6 +1603,7 @@ mod tests {
     fn sample_taskling() -> tasklings_core::spec::Taskling {
         let mut t = sample_draft().to_taskling(tasklings_core::spec::Engine::Claude);
         t.version = 2;
+        t.model = Some("haiku".into());
         t.look = Some(tasklings_core::spec::Look {
             species: "moth".into(),
             body: "#3E8E86".into(),
@@ -1627,6 +1631,7 @@ mod tests {
             clean: Some(false),
             unclean: vec![tasklings_core::trace::Unclean::SentBack],
             output: None,
+            cost_usd: Some(0.42),
             published: Some(super::super::runs::Publication {
                 ms: 1_795_000_720_000,
                 to: "fix/flaky-test".into(),
@@ -1665,6 +1670,7 @@ mod tests {
             "stage": "interview",
             "running": null,
             "error": null,
+            "cost_usd": 0.31,
             // Built from the real types, so the sample is exactly what the
             // daemon sends (e.g. an input's empty `from` is left out).
             "draft": serde_json::to_value(sample_draft()).unwrap(),

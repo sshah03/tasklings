@@ -23,6 +23,11 @@ pub struct Taskling {
     /// Recipe version; bumped on every accepted change.
     pub version: u32,
     pub engine: Engine,
+    /// The model its runs use, as Claude Code's `--model` takes it (`haiku`,
+    /// or a full name); the user's own default when absent. Runs only: the
+    /// exported skill runs in whatever session the user calls it from.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub model: Option<String>,
     pub description: String,
     pub done_when: String,
     /// Steps in order. `{input}` placeholders refer to `inputs`.
@@ -281,6 +286,8 @@ pub enum Problem {
     /// would write it.
     BrowserSite(String),
     /// Actions allowed with no site to do them on.
+    /// Not something that can be a model's name.
+    Model(String),
     BrowserActionsWithoutSites,
 }
 
@@ -350,6 +357,10 @@ impl fmt::Display for Problem {
                 f,
                 "tools.browser.sites: `{site}` isn't a site like `x.com` (no https://, path or www.)"
             ),
+            Problem::Model(model) => write!(
+                f,
+                "model: `{model}` isn't a model name like `haiku` or `claude-haiku-5-5`"
+            ),
             Problem::BrowserActionsWithoutSites => write!(
                 f,
                 "tools.browser.actions is allow, but there are no sites to act on"
@@ -370,6 +381,11 @@ pub fn validate(t: &Taskling) -> Vec<Problem> {
     }
 
     problems.extend(name_problems(&t.name));
+    if let Some(model) = &t.model
+        && !model_name(model)
+    {
+        problems.push(Problem::Model(model.clone()));
+    }
 
     let description_len = t.description.chars().count();
     if t.description.trim().is_empty() {
@@ -542,6 +558,17 @@ pub const EYES: &[&str] = &["dot", "round", "sleepy", "wink"];
 /// `#RRGGBB`.
 fn is_hex_color(value: &str) -> bool {
     value.len() == 7 && value.starts_with('#') && value[1..].chars().all(|c| c.is_ascii_hexdigit())
+}
+
+/// Whether `model` can be a model's name or alias. It goes on a command
+/// line, so it never starts with `-`; whether it exists is Claude Code's to
+/// say. (`[1m]` is how Claude Code writes a long-context variant.)
+fn model_name(model: &str) -> bool {
+    model.len() <= NAME_MAX
+        && model.starts_with(|c: char| c.is_ascii_alphanumeric())
+        && model
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || "-._:/@[]".contains(c))
 }
 
 /// Problems with a taskling name; empty means it's usable.
@@ -792,6 +819,7 @@ pub enum Section {
     Assumed,
     Trigger,
     Engine,
+    Model,
 }
 
 /// The sections `new` changes from `old`, in recipe order.
@@ -809,6 +837,7 @@ pub fn changed_sections(old: &Taskling, new: &Taskling) -> Vec<Section> {
         (Section::Assumed, old.assumed != new.assumed),
         (Section::Trigger, old.trigger != new.trigger),
         (Section::Engine, old.engine != new.engine),
+        (Section::Model, old.model != new.model),
     ]
     .into_iter()
     .filter_map(|(section, changed)| changed.then_some(section))
@@ -876,10 +905,26 @@ mod tests {
         );
         new.steps.push("One more".into());
         new.tools.allow.push("Bash(rm -rf *)".into());
+        new.model = Some("haiku".into());
         assert_eq!(
             changed_sections(&old, &new),
-            [Section::Steps, Section::Tools]
+            [Section::Steps, Section::Tools, Section::Model]
         );
+    }
+
+    #[test]
+    fn a_model_is_a_name_never_an_option_or_a_phrase() {
+        for good in [
+            "haiku",
+            "claude-haiku-5-5",
+            "opus[1m]",
+            "us.anthropic.x-v1:0",
+        ] {
+            assert!(super::model_name(good), "{good}");
+        }
+        for bad in ["", "-p", "--print", "haiku --print", "a\nb", "$(x)", "`x`"] {
+            assert!(!super::model_name(bad), "{bad:?}");
+        }
     }
 
     use super::placeholders;

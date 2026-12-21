@@ -175,6 +175,7 @@ async fn serve_locked(base: &Path) -> anyhow::Result<()> {
         jobs: BTreeMap::new(),
         events: events_tx.clone(),
         summaries: BTreeMap::new(),
+        costs_due: BTreeMap::new(),
         parked: BTreeMap::new(),
         publishing: Default::default(),
         starting: Default::default(),

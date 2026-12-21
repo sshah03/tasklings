@@ -29,6 +29,11 @@ export const RESULT: Record<RunResult, string> = {
 /** How often to ask whether the tool check has finished. */
 const POLL_MS = 500;
 
+/** What Claude Code counted, in dollars. */
+export function dollars(usd: number): string {
+  return usd > 0 && usd < 0.01 ? "under $0.01" : `$${usd.toFixed(2)}`;
+}
+
 /** How long ago, in words: "2h ago", "3d ago". */
 export function ago(ms: number): string {
   const minutes = Math.floor((Date.now() - ms) / 60000);

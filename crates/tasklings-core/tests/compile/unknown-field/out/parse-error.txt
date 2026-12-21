@@ -2,4 +2,4 @@ TOML parse error at line 8, column 1
   |
 8 | asumed = ["misspelled"]
   | ^^^^^^
-unknown field `asumed`, expected one of `format`, `name`, `version`, `engine`, `description`, `done_when`, `steps`, `assumed`, `trigger`, `inputs`, `rules`, `never`, `checkpoints`, `publish`, `place`, `tools`, `look`
+unknown field `asumed`, expected one of `format`, `name`, `version`, `engine`, `model`, `description`, `done_when`, `steps`, `assumed`, `trigger`, `inputs`, `rules`, `never`, `checkpoints`, `publish`, `place`, `tools`, `look`

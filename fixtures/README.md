@@ -66,3 +66,12 @@ another prompt. `/clear` ends the session (`SessionEnd`, reason `clear`) and
 carries on in the same terminal under a new session ID, in a new trace file
 with no launch line (`SessionStart`, source `clear`). A terminal is a chain of
 Claude sessions, which is why trace lines carry the terminal's ID (`term`).
+
+## claude-2.1.354
+
+- `global-config.json`: the parts of `~/.claude.json` runs read, cut down to
+  three projects. `lastCost` (dollars) is that of the project's latest
+  session, `lastSessionId`. Measured: it is written as the session exits,
+  0.6 s after its terminal was closed; every worktree of a repository shares
+  the repository's entry; and `/clear` writes the session it ends, then
+  counts the next one from zero.

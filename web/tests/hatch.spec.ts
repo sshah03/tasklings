@@ -89,6 +89,9 @@ test("a session hatches into an installed taskling", async ({ page }) => {
   const draft = JSON.parse(readFileSync(join(FIXTURES, "pass1-draft.json"), "utf8")).structured_output;
   await expect(steps).toHaveCount(draft.steps.length);
   const dropped: string = draft.steps.at(-1).text;
+  // Its commands read as code, without the backticks.
+  await expect(steps.first().locator("code").first()).toHaveText("git status");
+  await expect(steps.first()).not.toContainText("`");
   // Editing a step low on a short window leaves the page where it was.
   const size = page.viewportSize()!;
   await page.setViewportSize({ width: size.width, height: 420 });
@@ -204,6 +207,9 @@ test("a session hatches into an installed taskling", async ({ page }) => {
   await page.locator("#next").click();
   await page.getByRole("button", { name: "Hatch fix-tests" }).click();
   await expect(page.locator(".born h2")).toHaveText("fix-tests", { timeout: 10_000 });
+  // The recorded passes: 0.081 + 0.102 + 0.090, the last two paid for
+  // again after going back.
+  await expect(page.locator("#hatch-cost")).toContainText("$0.46 to hatch");
 
   // Pass 2 saw the edited recipe, and the skill is installed with its look.
   expect(readFileSync(join(home, "prompt-3.txt"), "utf8")).not.toContain(dropped);
@@ -291,13 +297,17 @@ test("the library shows, edits, restyles and removes a taskling", async ({ page,
   await page.getByRole("textbox", { name: "step 1", exact: true }).fill("Run the tests first and read the failures");
   // How approved work is published follows the user's own workflow.
   await page.getByRole("radio", { name: /Straight onto the branch/ }).check();
+  // And what its runs cost: a smaller model than the user's own default.
+  await expect(page.locator("#edit-model")).toHaveValue("");
+  await page.locator("#edit-model").selectOption("haiku");
   await page.locator("#save").click();
   await expect(page.getByText("Version 2")).toBeVisible();
+  await expect(page.locator(".facts")).toContainText("Haiku");
   await expect(page.locator(".detail")).toContainText("Run the tests first and read the failures");
   // History: v2 changed the steps and publishing; rolling back to v1 makes v3.
-  await expect(page.locator("#history tbody tr").first()).toContainText("Steps, publishing");
+  await expect(page.locator("#history tbody tr").first()).toContainText("Steps, publishing, model");
   await page.locator('[data-rollback="1"]').click();
-  await expect(page.getByRole("alertdialog")).toContainText("It changes the steps and publishing, and is saved as version 3.");
+  await expect(page.getByRole("alertdialog")).toContainText("It changes the steps, publishing and model, and is saved as version 3.");
   await page.locator("#confirm-rollback").click();
   await expect(page.getByText("Version 3")).toBeVisible();
   await expect(page.locator(".detail")).not.toContainText("Run the tests first and read the failures");
@@ -308,6 +318,7 @@ test("the library shows, edits, restyles and removes a taskling", async ({ page,
   await expect(page.locator(".detail")).toContainText("Run the tests first and read the failures");
   await expect(page.locator(".facts")).toContainText("Onto its starting branch");
   expect(readFileSync(join(home, "tasklings/fix-tests/taskling.toml"), "utf8")).toContain('publish = "branch"');
+  expect(readFileSync(join(home, "tasklings/fix-tests/taskling.toml"), "utf8")).toContain('model = "haiku"');
   expect(readFileSync(join(home, ".claude/skills/fix-tests/SKILL.md"), "utf8")).toContain("Run the tests first");
 
   // Its browser: hatched with x.com, so it runs only when started. A site
