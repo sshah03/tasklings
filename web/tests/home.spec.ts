@@ -141,6 +141,43 @@ test("with a library, Home lists it; ⌘K finds things; Settings sticks", async 
   await expect(page.locator("body")).toHaveClass(/no-mascots/);
 });
 
+test("Home chosen while the page still loads stays, with a terminal open", async ({ page }) => {
+  ready();
+  const { port, token } = JSON.parse(readFileSync(join(home, "daemon.json"), "utf8"));
+  // The last thing the page loads doesn't answer until told to.
+  let answer = () => {};
+  const told = new Promise<void>((done) => (answer = done));
+  let asked: number | null = null;
+  await page.routeWebSocket(/\/rpc$/, (ws) => {
+    const server = ws.connectToServer();
+    ws.onMessage((message) => {
+      const call = JSON.parse(String(message));
+      if (call.method === "hatch.list") asked ??= call.id;
+      server.send(message);
+    });
+    server.onMessage(async (message) => {
+      if (asked !== null && JSON.parse(String(message)).id === asked) await told;
+      ws.send(message);
+    });
+  });
+  await page.goto(`http://127.0.0.1:${port}/#t=${token}`);
+  await expect.poll(() => asked).not.toBeNull();
+  // A new terminal draws the sidebar while the rest is still loading.
+  tasklings("rpc", "session.open", JSON.stringify({ cwd: home }));
+  await page.locator("#go-home").click();
+  await expect(page.locator(".bar h1")).toHaveText("Tasklings");
+  answer();
+  // Home fills in once everything has loaded, and is still Home.
+  await page.waitForTimeout(500);
+  await expect(page.locator(".bar h1")).toHaveText("Tasklings");
+  await expect(page.locator(".xterm")).toHaveCount(0);
+  // A page nobody touched still opens on the terminal.
+  const other = await page.context().newPage();
+  await other.goto(`http://127.0.0.1:${port}/#t=${token}`);
+  await expect(other.locator(".xterm")).toBeVisible();
+  await other.close();
+});
+
 test("a session from Claude Code's own history can be hatched from Home", async ({ page }) => {
   const id = "be9c6326-a49d-45c0-97e8-58b9fad03346";
   const project = join(home, ".claude/projects/-private-tmp-claude-501-imp1");

@@ -192,6 +192,15 @@ label.fld { display: grid; gap: 4px; }
 pre.diff.stat { max-height: 12vh; }
 pre.diff { margin: 0; padding: 8px 10px; font: 12px/1.45 var(--mono); background: var(--term); color: var(--term-fg); border-radius: 6px; overflow: auto; max-height: 32vh; white-space: pre; }
 #result { flex: none; padding: 12px 16px; border-bottom: 1px solid var(--line); background: var(--raised); display: grid; grid-template-columns: minmax(0, 1fr) 200px; gap: 24px; max-height: 40vh; overflow: auto; }
+/* The file it made and what it said, side by side, each with its own scroll. */
+#result.open { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); max-height: 50vh; overflow: hidden; }
+#result.open > div { overflow: auto; min-height: 0; }
+#result.open .reply { border-left: 1px solid var(--line); padding-left: 24px; }
+#result.open .files { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; margin-bottom: 10px; }
+#result.open .files ul { display: contents; }
+#result.open .files li { font-size: 12px; }
+/* With its terminal gone, the result is the page. */
+#result.ended { flex: 0 1 auto; min-height: 0; max-height: none; }
 #result p { margin: 0; }
 #result .prose p, #result .prose ul, #result .prose ol { margin: 0 0 8px; }
 #result .prose ul, #result .prose ol { padding-left: 20px; }
@@ -210,7 +219,11 @@ pre.diff { margin: 0; padding: 8px 10px; font: 12px/1.45 var(--mono); background
 #result .where { margin-top: 8px; }
 #result .where summary { cursor: default; font-size: 12px; }
 #result .where p { margin-top: 4px; font-size: 12px; overflow-wrap: anywhere; }
-@media (max-width: 700px) { #result { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 700px) {
+  #result, #result.open { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; overflow: auto; }
+  #result.open > div { overflow: visible; min-height: auto; }
+  #result.open .reply { border-left: 0; padding-left: 0; }
+}
 /* The gap is xterm's padding, not an inset: the fit addon sizes rows from
    the parent less that padding, so an inset made it overflow the status bar. */
 #terminal { overflow: hidden; }

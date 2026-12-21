@@ -159,26 +159,45 @@ function destination(run: Run): string {
 const results = new Map<string, { at: string; reply: string | null; files: string[]; more: boolean; error: string | null }>();
 const readingResult = new Set<string>();
 
-/** The file shown in place of a folder run's reply, by run ID: its text
- * once read, or why it couldn't be. */
-const opened = new Map<string, { path: string; text: string | null; error: string | null }>();
+/** The file open on a folder run's card, by run ID: its text once read, or
+ * why it couldn't be, and the terminal's progress when it was asked for
+ * (a later turn may have changed it). */
+const opened = new Map<string, { path: string; at: string; text: string | null; error: string | null }>();
+/** The file the user chose there, which stays open from turn to turn. */
+const picked = new Map<string, string>();
 
-function openFile(run: Run, entry: SessionEntry, path: string): void {
-  opened.set(run.id, { path, text: null, error: null });
-  renderSession();
+function openFile(run: Run, entry: SessionEntry, path: string, at: string): void {
+  const before = opened.get(run.id);
+  // What it said stays up while the same file is read again.
+  const asked = { path, at, text: before?.path === path ? before.text : null, error: null };
+  opened.set(run.id, asked);
+  const show = (text: string | null, error: string | null) => {
+    // Only if it's still the one asked for.
+    if (opened.get(run.id) !== asked) return;
+    opened.set(run.id, { path, at, text, error });
+    if (selected === entry.id) renderSession();
+  };
   void daemon
     .call("run.file", { id: run.id, path })
-    // Only if it's still the one asked for ("Its reply" may have closed it).
-    .then((r) => opened.get(run.id)?.path === path && opened.set(run.id, { path, text: r.text, error: null }))
-    .catch((error: Error) => opened.get(run.id)?.path === path && opened.set(run.id, { path, text: null, error: error.message }))
-    .finally(() => {
-      if (selected === entry.id) renderSession();
-    });
+    .then((r) => show(r.text, null))
+    .catch((error: Error) => show(null, error.message));
 }
 
-/** A folder run's card: its agent's latest reply and the files in its own
- * folder, any of which opens in place of the reply. Null for a repository
- * run, or until the first read is back. */
+/** The file a finished run is about: the first its reply names, or else the
+ * first listed, of those that read as text. */
+function mainFile(reply: string, files: string[]): string | null {
+  const text = files.filter((f) => /\.(md|markdown|txt|csv)$/i.test(f));
+  const named = text
+    .map((f) => ({ f, i: reply.indexOf(f.split("/").pop() ?? f) }))
+    .filter((n) => n.i >= 0)
+    .sort((x, y) => x.i - y.i);
+  return named[0]?.f ?? text[0] ?? null;
+}
+
+/** A folder run's card: once its agent has replied, the file it made with
+ * the reply beside it (what to check comes first there), and the other files
+ * a click away; until then, the reply's place and the files so far. Null for
+ * a repository run, or until the first read is back. */
 function resultCard(run: Run, entry: SessionEntry): HTMLElement | null {
   if (!run.folder) return null;
   const at = `${entry.turns}:${entry.replies}:${entry.live}:${entry.waiting ?? ""}`;
@@ -196,12 +215,57 @@ function resultCard(run: Run, entry: SessionEntry): HTMLElement | null {
   }
   if (!got) return null;
   const output = run.folder.output;
-  const file = opened.get(run.id);
-  const shown = file
-    ? h(
+  const choice = picked.get(run.id);
+  const path = choice !== undefined && got.files.includes(choice) ? choice : got.reply ? mainFile(got.reply, got.files) : null;
+  const was = opened.get(run.id);
+  if (path !== null && (was?.path !== path || was.at !== got.at)) openFile(run, entry, path, got.at);
+  const file = path === null ? null : (opened.get(run.id) ?? null);
+  const reply = h(
+    "div",
+    { class: "reply" },
+    got.reply ? prose(got.reply) : h("p", { class: "c3" }, "No reply yet."),
+    got.error ? h("p", { class: "bad" }, `Couldn't read all of it: ${got.error}`) : null,
+  );
+  const files = h(
+    "div",
+    { class: "files" },
+    h("p", { class: "c3" }, got.files.length ? "Files" : "Nothing written yet"),
+    got.files.length
+      ? h(
+          "ul",
+          { class: "plain mono" },
+          ...got.files.map((f) =>
+            h(
+              "li",
+              {},
+              h("button", { class: "link", type: "button", "aria-current": path === f ? "true" : "false", title: `Show ${f}`, onclick: () => (picked.set(run.id, f), renderSession()) }, f),
+            ),
+          ),
+        )
+      : null,
+    got.more ? h("p", { class: "c3" }, "And more.") : null,
+  );
+  // The whole path is long and rarely needed: it's there when asked for.
+  const where = h("details", { class: "where" }, h("summary", { class: "c3" }, "Folder"), h("p", { class: "mono" }, output));
+  // What it shows: a repaint with the same keeps the card (and its scroll).
+  const key = JSON.stringify([got.reply, got.files, got.more, got.error, output, file && [file.path, file.text, file.error], entry.live]);
+  const card = { id: "result", "aria-label": "What it did", "data-key": key };
+  const ended = entry.live ? "" : " ended";
+  if (!file) {
+    files.append(where);
+    return h("section", { ...card, class: ended.trim() }, reply, files);
+  }
+  reply.append(where);
+  return h(
+    "section",
+    { ...card, class: `open${ended}` },
+    h(
+      "div",
+      { class: "made" },
+      files,
+      h(
         "div",
         { class: "file" },
-        h("p", { class: "c3" }, h("button", { class: "link", type: "button", onclick: () => (opened.delete(run.id), renderSession()) }, "Its reply"), ` / ${file.path}`),
         file.error
           ? h("p", { class: "bad" }, file.error)
           : file.text === null
@@ -209,35 +273,9 @@ function resultCard(run: Run, entry: SessionEntry): HTMLElement | null {
             : /\.(md|markdown)$/i.test(file.path)
               ? prose(file.text)
               : h("pre", {}, file.text),
-      )
-    : h(
-        "div",
-        {},
-        got.reply ? prose(got.reply) : h("p", { class: "c3" }, "No reply yet."),
-        got.error ? h("p", { class: "bad" }, `Couldn't read all of it: ${got.error}`) : null,
-      );
-  return h(
-    "section",
-    // What it shows: a repaint with the same keeps the card (and its scroll).
-    { id: "result", "aria-label": "What it did", "data-key": JSON.stringify([got.reply, got.files, got.more, got.error, output, file ?? null]) },
-    shown,
-    h(
-      "div",
-      { class: "files" },
-      h("p", { class: "c3" }, got.files.length ? "Files" : "Nothing written yet"),
-      got.files.length
-        ? h(
-            "ul",
-            { class: "plain mono" },
-            ...got.files.map((f) =>
-              h("li", {}, h("button", { class: "link", type: "button", "aria-current": file?.path === f ? "true" : "false", title: `Show ${f}`, onclick: () => openFile(run, entry, f) }, f)),
-            ),
-          )
-        : null,
-      got.more ? h("p", { class: "c3" }, "And more.") : null,
-      // The whole path is long and rarely needed: it's there when asked for.
-      h("details", { class: "where" }, h("summary", { class: "c3" }, "Folder"), h("p", { class: "mono" }, output)),
+      ),
     ),
+    reply,
   );
 }
 
@@ -1397,12 +1435,10 @@ async function start(): Promise<void> {
   if (problems.length) say(`Couldn't load ${problems.join("; ")}`);
   noticeWaiting();
   watching = true;
-  // A live terminal, else Home; unless the user opened something while this
-  // loaded (a taskling's page, a hatch): theirs wins.
-  if (!page && !flow && selected === null) {
-    selected = sessions.find((s) => s.live)?.id ?? null;
-    renderSession();
-  }
+  // A live terminal, else Home; unless the user went somewhere while this
+  // loaded (Home included): theirs wins.
+  if (generation === 0) selected = sessions.find((s) => s.live)?.id ?? null;
+  if (!page && !flow) renderSession();
   renderSidebar();
 }
 

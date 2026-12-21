@@ -117,37 +117,64 @@ test("a folder run shows what it wrote and said, and leaves the user's files", a
   traced(run.session, [
     { hook_event_name: "Stop", prompt_id: "p1", last_assistant_message: "Leave at 4:00 pm. No backup today.\n\n**File:** `walk.md`\n\n| Hour | Rain |\n|---|---:|\n| 4 pm | `0%` |\n| 5 pm |\n\n```\n# not a heading\n```\n\n[back in](" + `http://127.0.0.1:${new URL(page.url()).port}/x` + ") [" + "[".repeat(50000) },
   ]);
+  // The file it made opens by itself, with the reply beside it.
+  const said = card.locator(".reply");
+  await expect(card.locator(".file h4")).toHaveText("Walk");
+  await expect(card.locator(".file li")).toHaveText(["Leave at 4:00 pm.", "<b>Dry</b>"]);
+  await expect(card.locator(".file b")).toHaveCount(0);
   // Markdown reads as it's meant: marks become elements, never HTML.
-  await expect(card.locator(".prose p").first()).toHaveText("Leave at 4:00 pm. No backup today.");
-  await expect(card.locator(".prose p").nth(1)).toHaveText("File: walk.md");
-  await expect(card.locator(".prose pre")).toHaveText("# not a heading");
+  await expect(said.locator(".prose p").first()).toHaveText("Leave at 4:00 pm. No backup today.");
+  await expect(said.locator(".prose p").nth(1)).toHaveText("File: walk.md");
+  await expect(said.locator(".prose pre")).toHaveText("# not a heading");
   // A table is a table, its short row padded.
-  await expect(card.locator(".prose th")).toHaveText(["Hour", "Rain"]);
-  await expect(card.locator(".prose td")).toHaveText(["4 pm", "0%", "5 pm", ""]);
-  await expect(card.locator(".prose td code")).toHaveText("0%");
-  await expect(card.locator(".prose th.r")).toHaveText("Rain");
-  await expect(card.locator(".prose h4")).toHaveCount(0);
+  await expect(said.locator(".prose th")).toHaveText(["Hour", "Rain"]);
+  await expect(said.locator(".prose td")).toHaveText(["4 pm", "0%", "5 pm", ""]);
+  await expect(said.locator(".prose td code")).toHaveText("0%");
+  await expect(said.locator(".prose th.r")).toHaveText("Rain");
+  await expect(said.locator(".prose h4")).toHaveCount(0);
   // A link back into the app stays text.
-  await expect(card.locator(".prose a")).toHaveCount(0);
-  await expect(card.locator(".prose strong")).toHaveText("File:");
-  await expect(card.locator(".prose p code")).toHaveText("walk.md");
+  await expect(said.locator(".prose a")).toHaveCount(0);
+  await expect(said.locator(".prose strong")).toHaveText("File:");
+  await expect(said.locator(".prose p code")).toHaveText("walk.md");
   await expect(card.locator(".files li")).toHaveText(["walk.md"]);
   // The whole path is one click away.
   await card.locator(".where summary").click();
   await expect(card.locator(".where p")).toHaveText(run.folder.output);
-  // A file opens in place of the reply, and goes back to it.
-  await card.getByRole("button", { name: "walk.md" }).click();
-  await expect(card.locator(".file h4")).toHaveText("Walk");
-  await expect(card.locator(".file li")).toHaveText(["Leave at 4:00 pm.", "<b>Dry</b>"]);
-  await expect(card.locator(".file b")).toHaveCount(0);
-  await card.getByRole("button", { name: "Its reply" }).click();
-  await expect(card.locator(".prose p").first()).toHaveText("Leave at 4:00 pm. No backup today.");
+  // A correction changes the file: what's open follows, and so does the
+  // user's own choice of file.
+  writeFileSync(join(run.folder.output, "walk.md"), "# Walk\n\n- Leave at **5:00 pm**.\n");
+  writeFileSync(join(run.folder.output, "data.json"), '{"rain":0}\n');
+  traced(run.session, [
+    { hook_event_name: "UserPromptSubmit", prompt_id: "p2", prompt: "Make it 5" },
+    { hook_event_name: "Stop", prompt_id: "p2", last_assistant_message: "**Check first**\n\n- Sunset is at 4:44 pm.\n\nNow at 5:00 pm. `data.json` has the hours, `walk.md` the plan." },
+  ]);
+  await expect(said.locator("li")).toHaveText("Sunset is at 4:44 pm.");
+  await expect(card.locator(".file li")).toHaveText("Leave at 5:00 pm.");
+  if (process.env.SHOTS) await page.screenshot({ path: join(process.env.SHOTS, "23-result.png") });
+  // In a narrow window the reply goes under the file, not over it, even when
+  // the two don't fit.
+  await page.setViewportSize({ width: 640, height: 240 });
+  await expect.poll(async () => {
+    const [made, reply] = [await card.locator(".file .prose").boundingBox(), await said.boundingBox()];
+    return reply!.y >= made!.y + made!.height;
+  }).toBe(true);
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await card.getByRole("button", { name: "data.json" }).click();
+  await expect(card.locator(".file pre")).toHaveText('{"rain":0}\n');
+  writeFileSync(join(run.folder.output, "data.json"), '{"rain":1}\n');
+  traced(run.session, [
+    { hook_event_name: "UserPromptSubmit", prompt_id: "p3", prompt: "It rains" },
+    { hook_event_name: "Stop", prompt_id: "p3", last_assistant_message: "Changed it in `walk.md` too." },
+  ]);
+  await expect(card.locator(".file pre")).toHaveText('{"rain":1}\n');
+  await expect(said.locator("p").first()).toHaveText("Changed it in walk.md too.");
 
   // Done finishes it; removing it keeps every file.
   await page.locator("#done-run").click();
   await page.locator("#done-yes").click();
   await expect(page.locator("#notice")).toContainText(`What it wrote stays in ${run.folder.output}`);
-  await expect(card.locator(".prose p").first()).toHaveText("Leave at 4:00 pm. No backup today.");
+  await expect(said.locator("p").first()).toHaveText("Changed it in walk.md too.");
+  if (process.env.SHOTS) await page.screenshot({ path: join(process.env.SHOTS, "24-result-ended.png") });
   await page.locator("#remove-run").click();
   expect(JSON.parse(tasklings("rpc", "run.list")).runs).toEqual([]);
   expect(readFileSync(join(walks, "notes.md"), "utf8")).toBe("mine\n");
