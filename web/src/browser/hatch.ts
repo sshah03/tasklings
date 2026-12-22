@@ -13,11 +13,11 @@ import type { Child } from "./elements.js";
 import { dollars } from "./home.js";
 import { lookPicks } from "./look.js";
 import { inline } from "./prose.js";
-import { connectorsText, inputHint, permissionsTable } from "./taskling.js";
+import { attended, browserChoice, bullets, connectorsText, ghWrites, permissionsTable, recipeBody } from "./taskling.js";
 
 /** The hatch's scrolling panes: the session on the left, the step on the right. */
 const SCROLLERS = [".transcript", ".pbody"];
-const STEPS = ["Describe", "Recipe", "Questions", "Name and look", "Review"];
+const STEPS = ["Describe", "Recipe", "Questions", "Name", "Review"];
 /** A taskling's name is also its slash command. */
 const NAME = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 
@@ -305,11 +305,10 @@ export class HatchFlow {
       "ol",
       { class: "stepper", "aria-label": "Steps" },
       ...STEPS.map((label, i) => {
-        const done = i < this.step || this.phase === "born";
-        const mark = h("span", { class: "n" }, done ? "✓" : String(i + 1));
+        const done = i < this.step;
         const li = this.canGoBack(i)
-          ? h("li", { class: "done" }, h("button", { class: "link", type: "button", "data-back": String(i), "aria-label": `Back to ${label}`, onclick: () => this.goBack(i) }, mark, label))
-          : h("li", { class: done ? "done" : "" }, mark, label);
+          ? h("li", { class: "done" }, h("button", { class: "link", type: "button", "data-back": String(i), "aria-label": `Back to ${label}`, onclick: () => this.goBack(i) }, label))
+          : h("li", { class: done ? "done" : "" }, label);
         if (i === this.step && this.phase === "steps") li.setAttribute("aria-current", "step");
         return li;
       }),
@@ -322,26 +321,26 @@ export class HatchFlow {
       h("h1", {}, "Hatch a Taskling"),
       h("span", { class: "src" }, `from “${source}”`),
       h("span", { class: "grow" }),
-      stepper,
+      this.phase === "steps" ? stepper : null,
       this.attempt && this.phase === "steps"
         ? this.confirmingStartOver
           ? h(
               "span",
               { class: "range", role: "alertdialog", "aria-label": "Start over" },
-              h("span", { class: "c2" }, "Throw away this draft and your answers?"),
-              h("button", { class: "btn", type: "button", onclick: () => ((this.confirmingStartOver = false), this.render()) }, "Keep it"),
+              h("span", { class: "c2" }, "Discard this draft and your answers?"),
+              h("button", { class: "btn", type: "button", onclick: () => ((this.confirmingStartOver = false), this.render()) }, "Cancel"),
               h("button", { class: "btn danger", type: "button", id: "confirm-start-over", onclick: () => this.startOver(this.attempt?.id ?? null) }, "Start over"),
             )
           : h("button", { class: "btn", type: "button", id: "start-over", onclick: () => ((this.confirmingStartOver = true), this.render()) }, "Start over")
         : null,
-      h("button", { class: "btn", type: "button", id: "leave", onclick: () => this.close() }, this.phase === "born" ? "Close" : "Leave"),
+      h("button", { class: "btn", type: "button", id: "leave", onclick: () => this.close() }, "Close"),
     );
     const left = solo
       ? null
       : h(
           "div",
           { class: "trace" },
-          h("div", { class: "cap" }, this.step === 1 ? "Session transcript · hover a step to see its source" : "Session transcript · read only"),
+          h("div", { class: "cap" }, "Session"),
           this.transcriptView(),
         );
     this.root.replaceChildren(
@@ -358,8 +357,9 @@ export class HatchFlow {
     const turns = this.detail.turns.map((turn) => {
       const lines: Child[] = [h("span", { class: "u" }, `> ${turn.prompt ?? "(no prompt recorded)"}`)];
       for (const action of turn.actions) {
-        const failed = action.outcome !== "ok";
-        lines.push(h("span", { class: failed ? "o bad" : "o" }, `${action.tool} ${action.what}${failed ? ` · ${action.outcome.replace("_", " ")}` : ""}`));
+        // No result is only that: it may have worked.
+        const failed = action.outcome !== "ok" && action.outcome !== "no_result";
+        lines.push(h("span", { class: failed ? "o bad" : "o" }, `${action.tool} ${action.what}${action.outcome === "ok" ? "" : ` (${action.outcome.replace("_", " ")})`}`));
       }
       if (turn.reply) lines.push(h("span", { class: "o" }, turn.reply.split("\n")[0] ?? ""));
       const outside = this.step === 0 && (turn.number < this.from || turn.number > this.to);
@@ -401,7 +401,7 @@ export class HatchFlow {
           this.updateFoot();
         },
       });
-    const textarea = h("textarea", { id: "describe", rows: "3", "aria-label": "What should this taskling do?" }) as HTMLTextAreaElement;
+    const textarea = h("textarea", { id: "describe", rows: "3", "aria-label": "What should it do?", placeholder: "Optional. A sentence or two." }) as HTMLTextAreaElement;
     textarea.value = this.describe;
     textarea.addEventListener("input", () => {
       this.describe = textarea.value;
@@ -415,23 +415,22 @@ export class HatchFlow {
             { class: "note", id: "imported-note" },
             `${
               this.detail.imported.from === "codex"
-                ? `From Codex's history (v${this.detail.imported.version}). Tasklings didn't watch this session, so it can't tell what you were asked about or turned down. The taskling runs on Claude Code.`
-                : `From Claude Code's transcript (v${this.detail.imported.version}). Tasklings didn't watch this session, so it can't tell what you were asked about.`
+                ? `Imported from Codex (v${this.detail.imported.version}). What it asked you, and what you declined, isn't known. The taskling will run on Claude Code.`
+                : `Imported from Claude Code (v${this.detail.imported.version}). What it asked you isn't known.`
             }${
               this.detail.imported.skipped ? ` ${this.detail.imported.skipped} records couldn't be read.` : ""
             }`,
           )
         : null,
-      h("div", { class: "fld" }, h("h2", {}, "What should this taskling do?"), h("p", {}, "A sentence or two. It steers which steps are kept."), textarea),
+      h("div", { class: "fld" }, h("h2", {}, "What should it do?"), textarea),
       h(
         "div",
         { class: "fld" },
-        h("h2", {}, "Which part of the session?"),
-        h("p", {}, "Uses the highlighted turns."),
+        h("h2", {}, "Turns to use"),
         h(
           "div",
           { class: "range" },
-          h("label", {}, "Turns ", number(this.from, (n) => (this.from = n), "From turn")),
+          h("label", {}, "From ", number(this.from, (n) => (this.from = n), "From turn")),
           h("label", {}, "to ", number(this.to, (n) => (this.to = n), "To turn")),
           h("span", { class: "c3" }, `of ${total}`),
           h("button", { class: "link", type: "button", onclick: () => ((this.from = 1), (this.to = total), this.badRange.clear(), this.render()) }, "Whole session"),
@@ -447,9 +446,7 @@ export class HatchFlow {
         h(
           "div",
           { class: "fld" },
-          h("h2", {}, "Reading the session"),
-          h("p", {}, "A separate Claude drafts the recipe from these turns. Your terminal isn't touched."),
-          h("div", { class: "log" }, attempt?.running ? `Reading turns ${this.from}–${this.to}…` : "Waiting to start…"),
+          h("h2", {}, attempt?.running ? `Drafting the recipe from ${this.from === this.to ? `turn ${this.from}` : `turns ${this.from}–${this.to}`}…` : "Waiting to start…"),
         ),
       ];
     }
@@ -495,7 +492,7 @@ export class HatchFlow {
           h("button", { class: "icon", type: "button", "data-key": `down-${i}`, "aria-label": `Move step ${i + 1} down`, disabled: i === this.rows.length - 1, onclick: move(i + 1) }, "↓"),
           h("button", { class: "icon", type: "button", "data-key": `edit-${i}`, "aria-label": `${row.editing ? "Done editing" : "Edit"} step ${i + 1}`, onclick: toggleEdit }, row.editing ? "✓" : "✎"),
         ),
-        h("span", { class: "k" }, row.turns.length ? `from turn ${row.turns.join(", ")}` : "added by you"),
+        h("span", { class: "k" }, row.turns.length ? `${row.turns.length > 1 ? "turns" : "turn"} ${row.turns.join(", ")}` : "added"),
       );
     });
     const inputs = this.inputs.map((input) => {
@@ -505,9 +502,9 @@ export class HatchFlow {
       return h("tr", {}, h("td", { class: "code" }, `{${input.name}}`), h("td", {}, field));
     });
     return [
-      h("div", { class: "fld" }, h("h2", {}, "Recipe"), h("p", {}, "Uncheck, reorder or edit. Hover a step to see its source."), h("div", { class: "recipe" }, ...rows)),
+      h("div", { class: "fld" }, h("h2", {}, "Steps"), h("div", { class: "recipe" }, ...rows)),
       inputs.length
-        ? h("div", { class: "fld" }, h("h2", {}, "Inputs"), h("p", {}, "Each run asks for these or uses the defaults below."), h("table", { class: "kv" }, h("tbody", {}, ...inputs)))
+        ? h("div", { class: "fld" }, h("h2", {}, "Input defaults"), h("table", { class: "kv" }, h("tbody", {}, ...inputs)))
         : null,
     ];
   }
@@ -530,7 +527,7 @@ export class HatchFlow {
   private questionsView(): Child[] {
     const attempt = this.attempt!;
     if (attempt.stage !== "interview") {
-      const what = attempt.stage === "finalizing" ? "Writing the final recipe…" : "Finding gaps in the recipe…";
+      const what = attempt.stage === "finalizing" ? "Updating the recipe…" : "Writing questions…";
       return [h("div", { class: "fld" }, h("h2", {}, what))];
     }
     const questions = attempt.questions!.questions;
@@ -550,7 +547,7 @@ export class HatchFlow {
       other.checked = otherOn;
       const otherText = otherOn
         ? (() => {
-            const input = h("input", { type: "text", placeholder: "Say it in your words", "aria-label": "Other answer" }) as HTMLInputElement;
+            const input = h("input", { type: "text", placeholder: "Your answer", "aria-label": "Other answer" }) as HTMLInputElement;
             input.value = (current as { other: string }).other;
             input.addEventListener("input", () => {
               this.answers[qi] = { other: input.value };
@@ -562,16 +559,16 @@ export class HatchFlow {
       return h(
         "div",
         { class: "q", role: "radiogroup", "aria-label": q.text },
-        h("h2", {}, ...inline(q.text), q.topic === "gates" ? h("span", { class: "req" }, " required") : null),
+        h("h2", {}, ...inline(q.text)),
         h("div", { class: "opts" }, ...options, h("label", {}, other, h("span", {}, "Other")), otherText),
       );
     });
-    const never = h("input", { type: "text", id: "never", "aria-label": "Anything it must never do?" }) as HTMLInputElement;
+    const never = h("input", { type: "text", id: "never", "aria-label": "Anything it must never do?", placeholder: "Optional. Becomes blocked commands and paths." }) as HTMLInputElement;
     never.value = this.never;
     never.addEventListener("input", () => (this.never = never.value));
     return [
       ...views,
-      h("div", { class: "q" }, h("h2", {}, "Anything it must never do? ", h("span", { class: "sug" }, "optional")), h("p", {}, "Turned into blocked commands and paths."), never),
+      h("div", { class: "q" }, h("h2", {}, "Anything it must never do?"), never),
     ];
   }
 
@@ -594,7 +591,7 @@ export class HatchFlow {
         h(
           "div",
           { class: "picks" },
-          h("div", { class: "pk" }, h("h3", {}, "Name"), name, h("p", { class: "hint" }, "Also its slash command, so lowercase words joined by hyphens.")),
+          h("div", { class: "pk" }, h("h3", {}, "Name"), name, h("p", { class: "hint" }, "Lowercase letters, numbers and hyphens. Also its slash command.")),
           ...lookPicks(this.look, (look) => {
             this.look = look;
             this.render();
@@ -621,22 +618,8 @@ export class HatchFlow {
     const name = this.name.trim();
     const sites = this.attempt!.browser.sites;
     const connectors = this.attempt!.connectors;
-    const policy = h(
-      "table",
-      { class: "kv" },
-      h(
-        "tbody",
-        {},
-        h("tr", {}, h("td", {}, "Steps"), h("td", {}, h("ol", { class: "assume" }, ...final.steps.map((s) => h("li", {}, ...inline(s.text)))))),
-        h("tr", {}, h("td", {}, "Rules"), h("td", {}, final.rules.length ? h("ul", { class: "assume" }, ...final.rules.map((r) => h("li", {}, ...inline(r.text)))) : "—")),
-        h("tr", {}, h("td", {}, "Inputs"), h("td", {}, final.inputs.length ? h("ul", { class: "assume" }, ...final.inputs.map((i) => h("li", {}, h("code", {}, `{${i.name}}`), ` ${inputHint(i)}`))) : "—")),
-        h("tr", {}, h("td", {}, "Done when"), h("td", {}, ...inline(final.done_when))),
-        // A repository is the usual place and goes unsaid.
-        this.attempt?.place === "folder"
-          ? h("tr", { id: "place" }, h("td", {}, "Works in"), h("td", {}, "A folder you pick when you run it. The session wasn't in a git repository, so runs don't use git."))
-          : null,
-      ),
-    );
+    const reads = this.attempt!.connectors.reads;
+    const why = attended(sites, reads);
     return [
       h(
         "div",
@@ -647,88 +630,43 @@ export class HatchFlow {
           { class: "who" },
           h("h2", {}, name),
           h("p", {}, final.description),
-          h("button", { class: "link", type: "button", id: "change-look", onclick: () => ((this.step = 3), this.render()) }, "Change name or look"),
+          h("button", { class: "link", type: "button", id: "change-look", onclick: () => ((this.step = 3), this.render()) }, "Change"),
         ),
       ),
-      h("hr", { class: "review-rule" }),
       this.changesView(),
       // What it may do first (learned from the session or the interview),
       // then what it does.
       h(
-        "div",
-        { class: "fld" },
+        "section",
+        {},
         h("h2", {}, "Permissions"),
         permissionsTable(
-          { ...final, place: this.attempt?.place, tools: { ...(sites.length ? { browser: { sites, actions: this.browserActions() } } : {}), connectors: connectors.reads } },
+          { ...final, place: this.attempt?.place, tools: { ...(sites.length ? { browser: { sites, actions: this.browserActions() } } : {}), connectors: reads } },
           this.attempt?.allowed ?? [],
           this.attempt?.mode ?? null,
         ),
-      ),
-      connectors.reads.length || connectors.acts.length
-        ? h(
-            "p",
-            { class: "flat c2", id: "connectors-note" },
-            connectors.acts.length ? `Your session also used ${connectorsText(connectors.acts)}. Its runs ask you each time they do.` : null,
-            connectors.acts.length && connectors.reads.length ? " " : null,
-            connectors.reads.length ? "It reads from your connectors, so it runs only when you start it, for now." : null,
-          )
-        : null,
-      // Used the browser but went to no site: its runs won't have one.
-      this.attempt?.browser.used && !sites.length
-        ? h("p", { class: "flat warn", id: "browser-no-sites" }, "This session used your browser but didn't go to any site, so its runs won't have the browser. Add the sites on its page after hatching.")
-        : null,
-      sites.length
-        ? h(
-            "div",
-            { class: "fld", id: "browser-actions" },
-            h("h2", {}, "In your browser"),
-            h(
-              "p",
-              {},
-              this.attempt!.browser.acted
-                ? "Your session clicked, typed or ran scripts on these sites without asking, so its runs can too. Going to other sites still asks."
-                : "Your session only went to these sites and read them. Going to other sites asks either way.",
-            ),
-            h(
+        // The one thing in the table that's still a choice.
+        sites.length
+          ? h(
               "div",
-              { class: "opts", role: "radiogroup", "aria-label": "Clicks, typing and scripts" },
-              ...(
-                [
-                  ["allow", "Allow clicks, typing and scripts on these sites"],
-                  ["ask", "Ask before clicks, typing and scripts"],
-                ] as const
-              ).map(([value, label]) =>
-                h(
-                  "label",
-                  {},
-                  Object.assign(
-                    h("input", {
-                      type: "radio",
-                      name: "browser-actions",
-                      value,
-                      onchange: () => {
-                        this.actions = value;
-                        this.render();
-                      },
-                    }),
-                    { checked: this.browserActions() === value },
-                  ),
-                  h("span", {}, label),
-                ),
-              ),
-            ),
-            h("p", { class: "flat c2", id: "browser-note" }, "It uses your browser, so it runs only when you start it, for now."),
-          )
-        : null,
-      h("div", { class: "fld" }, h("h2", {}, "What it will do"), h("p", {}, "The recipe with your answers applied."), policy),
-      this.attempt?.gh_writes?.length
-        ? h(
-            "p",
-            { class: "flat warn", id: "gh-writes" },
-            ...inline(`A run can only read with gh, so it would stop at ${this.attempt.gh_writes.map((c) => `\`${c}\``).join(", ")}. It still works as a skill you run yourself.`),
-          )
-        : null,
-      final.assumed.length ? h("div", { class: "fld" }, h("h2", {}, "Assumed, not asked"), h("ul", { class: "assume" }, ...final.assumed.map((a) => h("li", {}, ...inline(a))))) : null,
+              { class: "under", id: "browser-actions" },
+              this.attempt!.browser.acted ? h("p", { class: "flat c2" }, "Your session clicked, typed or ran scripts in the browser.") : null,
+              browserChoice(this.browserActions(), (value) => {
+                this.actions = value;
+                this.render();
+              }),
+            )
+          : null,
+        connectors.acts.length ? h("p", { class: "flat c2 under", id: "connectors-note" }, `Your session also used ${connectorsText(connectors.acts)}. Runs ask each time before doing that.`) : null,
+        // Used the browser but went to no site: its runs won't have one.
+        this.attempt?.browser.used && !sites.length
+          ? h("p", { class: "flat warn under", id: "browser-no-sites" }, "Your session used the browser but visited no site, so runs get no browser. Add sites with Edit after hatching.")
+          : null,
+        why ? h("p", { class: "flat c2 under", id: "attended" }, why) : null,
+      ),
+      ghWrites(this.attempt?.gh_writes, "It still works as a skill you run yourself."),
+      ...recipeBody({ ...final, steps: final.steps.map((s) => s.text) }),
+      final.assumed.length ? h("section", {}, h("h2", {}, "Assumptions"), bullets(final.assumed)) : null,
     ];
   }
 
@@ -742,8 +680,8 @@ export class HatchFlow {
         case "step_removed": return `− Step: ${c.text}`;
         case "rule_added": return `+ Rule: ${c.text}`;
         case "rule_removed": return `− Rule: ${c.text}`;
-        case "checkpoint_added": return `+ Checks in before: ${c.before.join(", ")}`;
-        case "checkpoint_removed": return `− Checks in before: ${c.before.join(", ")}`;
+        case "checkpoint_added": return `+ Ask before: ${c.before.join(", ")}`;
+        case "checkpoint_removed": return `− Ask before: ${c.before.join(", ")}`;
         case "input_added": return `+ Input {${c.name}} = ${c.default}`;
         case "input_removed": return `− Input {${c.name}}`;
         case "input_default_changed": return `~ Input {${c.name}}: ${c.from} → ${c.to}`;
@@ -751,26 +689,25 @@ export class HatchFlow {
         case "never_command_removed": return `− Never run: ${c.pattern}`;
         case "never_path_added": return `+ Never edit: ${c.pattern}`;
         case "never_path_removed": return `− Never edit: ${c.pattern}`;
-        case "steps_reordered": return `~ Steps put back in a different order: ${c.after.join(" → ")}`;
+        case "steps_reordered": return `~ Steps reordered: ${c.after.join(" → ")}`;
         case "checkpoint_show_changed": return `~ Before ${c.before.join(", ")}: shows the ${c.to} instead of the ${c.from}`;
         case "done_when_changed": return `~ Done when: ${c.to}`;
         case "step_changed": return `~ Step: ${c.to} (was: ${c.from})`;
-        case "publish_changed": return `~ Publishes: ${c.to === "branch" ? "straight onto the branch it started from" : "as a draft pull request"}`;
+        case "publish_changed": return `~ Publishes: ${c.to === "branch" ? "push to the starting branch" : "draft pull request"}`;
       }
     };
     // Folded: everything it will do is just below, with the changes in.
     return h(
       "details",
       { class: "fld changes" },
-      h("summary", {}, `Your answers changed ${changes.length === 1 ? "1 thing" : `${changes.length} things`} in the recipe you reviewed`),
-      h("p", {}, "Reworded steps show as removed and added."),
-      h("ul", { class: "assume" }, ...changes.map((c) => h("li", {}, ...inline(line(c))))),
+      h("summary", {}, `${count(changes.length, "change")} since you reviewed the recipe`),
+      h("ul", { class: "plain" }, ...changes.map((c) => h("li", {}, ...inline(line(c))))),
     );
   }
 
   private hatchingView(): Child[] {
     const cls = this.eggState === "egg" ? "wob" : this.eggState === "hatched" ? "pop" : "";
-    return [h("div", { class: "hatchstage" }, svg(drawn(this.look, this.eggState, cls)), h("p", {}, this.eggState === "hatched" ? `Hello, ${this.name}.` : "Hatching…"))];
+    return [h("div", { class: "hatchstage" }, svg(drawn(this.look, this.eggState, cls)), h("p", {}, this.eggState === "hatched" ? this.name : "Hatching…"))];
   }
 
   private bornView(): Child[] {
@@ -784,10 +721,9 @@ export class HatchFlow {
         h(
           "tbody",
           {},
-          h("tr", {}, h("td", {}, "Starts"), h("td", {}, `When you run it: /${installed?.name ?? this.name} in Claude Code.`)),
-          h("tr", {}, h("td", {}, "Steps"), h("td", {}, [count(final?.steps.length, "step"), count(final?.rules.length, "rule"), count(final?.checkpoints.length, "checkpoint")].join(", "))),
-          h("tr", {}, h("td", {}, "Saved"), h("td", {}, installed?.spec ?? "")),
-          this.attempt?.cost_usd != null ? h("tr", { id: "hatch-cost" }, h("td", {}, "Cost"), h("td", {}, `${dollars(this.attempt.cost_usd)} to hatch, at API prices`)) : null,
+          h("tr", {}, h("td", {}, "Command"), h("td", {}, h("span", { class: "mono" }, `/${installed?.name ?? this.name}`), " in Claude Code")),
+          h("tr", {}, h("td", {}, "Saved"), h("td", { class: "mono" }, installed?.spec ?? "")),
+          this.attempt?.cost_usd != null ? h("tr", { id: "hatch-cost" }, h("td", {}, "Cost"), h("td", {}, `${dollars(this.attempt.cost_usd)} at API prices`)) : null,
         ),
       ),
     ];
@@ -806,15 +742,15 @@ export class HatchFlow {
     if (this.phase === "born") {
       const name = attempt?.installed?.name ?? this.name;
       buttons.push(
-        h("button", { class: "btn", type: "button", onclick: () => this.show(name) }, "Done"),
+        h("button", { class: "btn", type: "button", onclick: () => this.show(name) }, "Open taskling"),
         // The first run, on the same project, while the session is fresh in mind.
-        h("button", { class: "btn primary", type: "button", id: "test-run", onclick: () => this.testRun(name) }, "Test run"),
+        h("button", { class: "btn primary", type: "button", id: "test-run", onclick: () => this.testRun(name) }, "Test run…"),
       );
     }
     else if (this.phase === "steps") {
       const [label, action, ready] = this.primary();
       if (this.step >= 1) buttons.push(h("button", { class: "btn", type: "button", id: "back", disabled: !this.canGoBack(this.step - 1), onclick: () => this.goBack(this.step - 1) }, "Back"));
-      buttons.push(h("button", { class: this.step === 4 ? "btn hatch-full" : "btn primary", type: "button", id: "next", disabled: !ready || this.busy, onclick: action }, label));
+      buttons.push(h("button", { class: "btn primary", type: "button", id: "next", disabled: !ready || this.busy, onclick: action }, label));
     }
     return h("div", { class: "pfoot" }, note, ...buttons);
   }
@@ -826,24 +762,23 @@ export class HatchFlow {
 
   private noteText(): string {
     const attempt = this.attempt;
-    if (this.phase === "born") return "Saved under ~/.tasklings and installed as a Claude Code skill.";
-    if (this.phase === "hatching") return "Writing files…";
+    if (this.phase !== "steps") return "";
     if (this.step === 0) {
-      if (this.badRange.size || this.from > this.to) return `Pick turns between 1 and ${this.detail.turns.length}, the first no later than the last.`;
-      if (this.attempt) return this.unchanged() ? "Continue goes back to the recipe as you left it." : "Claude will draft the recipe again from this, and your edits to it go.";
-      return "Claude reads these turns, with their commands and results. Nothing is sent until you continue.";
+      if (this.badRange.size || this.from > this.to) return `Pick turns from 1 to ${this.detail.turns.length}, in order.`;
+      if (this.attempt) return this.unchanged() ? "" : "Continuing drafts the recipe again and discards your edits to it.";
+      return "Sends these turns to Claude, with their commands and output.";
     }
     if (this.step === 1) {
-      if (!attempt || attempt.stage === "drafting") return "Reading the session…";
+      if (!attempt || attempt.stage === "drafting") return "";
       const kept = this.rows.filter((r) => r.on).length;
-      return `${kept} of ${this.rows.length} steps kept · ${count(this.inputs.length, "input")}`;
+      return kept < this.rows.length ? `${kept} of ${this.rows.length} steps kept` : "";
     }
     if (this.step === 2) {
-      if (attempt?.stage !== "interview") return "One moment…";
-      return this.answersComplete() ? "Run it by hand until it has 3 clean runs." : "Answer each question to continue.";
+      if (attempt?.stage !== "interview") return "";
+      return this.answersComplete() ? "" : "Answer each question to continue.";
     }
-    if (this.step === 3) return NAME.test(this.name.trim()) ? "Next, a look at everything before it hatches." : "Pick a name: lowercase letters, numbers and hyphens.";
-    return "Hatching writes taskling.toml and a Claude Code skill.";
+    if (this.step === 3) return NAME.test(this.name.trim()) ? "" : "Use lowercase letters, numbers and hyphens.";
+    return `Saves the recipe and installs /${this.name.trim()} as a Claude Code skill.`;
   }
 
   private primary(): [string, () => void, boolean] {

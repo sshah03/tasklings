@@ -72,7 +72,7 @@ test("a suggested change is shown, applied, or refused", async ({ page }) => {
   // It says which session it came from.
   await expect(suggestion).toContainText("From your corrections in “");
   await expect(suggestion.locator("pre.diff .a")).toHaveText("+ Run the tests twice before pushing.");
-  await suggestion.getByRole("button", { name: "Apply to recipe" }).click();
+  await suggestion.getByRole("button", { name: "Apply" }).click();
   await expect(page.getByText("Version 2")).toBeVisible();
   await expect(page.locator(".suggestion")).toHaveCount(0);
   await expect(page.locator(".detail")).toContainText("Run the tests twice before pushing.");
@@ -80,13 +80,14 @@ test("a suggested change is shown, applied, or refused", async ({ page }) => {
   // One that would drop a `never` pattern is refused, with why.
   answer(reply((d) => d.never.commands.splice(0, 1)));
   tasklings("rpc", "teach.start", JSON.stringify({ name: "greenlight", session: SESSION }));
-  await expect(page.locator(".suggestion")).toContainText("Refused: it would drop the never rule");
+  await expect(page.locator(".suggestion")).toContainText("Not suggested, because it would drop the never rule");
   await page.locator(".suggestion").getByRole("button", { name: "Dismiss" }).click();
   await expect(page.locator(".suggestion")).toHaveCount(0);
 
   // Picked from a session; it only swaps two steps, and the swap shows.
   t = JSON.parse(tasklings("rpc", "taskling.get", JSON.stringify({ name: "greenlight" }))).taskling;
   answer(reply((d) => ([d.steps[0], d.steps[1]] = [d.steps[1], d.steps[0]])));
+  await page.locator("#more summary").click();
   await page.locator("#teach-from").click();
   await page.locator(`[data-teach-session="${SESSION}"]`).click();
   const swapped = page.locator(".suggestion");

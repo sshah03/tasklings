@@ -4074,7 +4074,7 @@ fn a_schedule_runs_once_per_slot_and_only_what_the_user_agreed_to() {
 
     // Not before three clean runs.
     let err = arm(1).unwrap_err();
-    assert!(err.contains("0 clean runs"), "{err}");
+    assert!(err.contains("0 of 3 recommended clean runs"), "{err}");
     let now = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .unwrap()
@@ -5109,7 +5109,7 @@ fn a_taskling_can_be_armed_anyway_before_its_clean_runs_only_by_choice() {
     // Not without asking for it, and not with a malformed flag.
     let err = a.call("automation.set", schedule(None)).unwrap_err();
     assert!(
-        err.contains("0 clean runs") && err.contains("unless you arm it anyway"),
+        err.contains("0 of 3 recommended clean runs") && err.contains("automate it anyway"),
         "{err}"
     );
     assert!(a.call("automation.set", schedule(Some(false))).is_err());
@@ -5131,7 +5131,10 @@ fn a_taskling_can_be_armed_anyway_before_its_clean_runs_only_by_choice() {
             .filter(|f| f["outcome"] == "armed")
             .collect()
     };
-    assert_eq!(armed()[0]["why"], "armed anyway, with 0 of 3 clean runs");
+    assert_eq!(
+        armed()[0]["why"],
+        "automated with 0 of 3 recommended clean runs"
+    );
 
     // 9:00: it starts, with no clean runs.
     a.at(MON, 9, 0);
@@ -5141,7 +5144,7 @@ fn a_taskling_can_be_armed_anyway_before_its_clean_runs_only_by_choice() {
 
     // Changing it without asking again is refused: force is never carried over.
     let err = a.call("automation.set", schedule(None)).unwrap_err();
-    assert!(err.contains("unless you arm it anyway"), "{err}");
+    assert!(err.contains("automate it anyway"), "{err}");
     assert!(fs::read_to_string(&toml).unwrap().contains("forced = true"));
 
     // A consent saved without the flag (every file from before) is gated.

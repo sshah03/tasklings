@@ -54,19 +54,19 @@ function commands(): Command[] {
   const decide = [...runs.values()].find((r) => DECIDING.includes(r.checkpoint?.state ?? ""));
   const prompt = sessions.find((s) => s.live && s.waiting !== null);
   if (decide) list.push({ label: `${decide.taskling} is waiting for your approval`, hint: "Waiting", run: () => select(decide.session) });
-  else if (prompt) list.push({ label: `${rowName(prompt)} is waiting for you`, hint: "Waiting", run: () => select(prompt.id) });
-  for (const t of needingYou()) list.push({ label: `${t.name} couldn't start on its own`, hint: "Waiting", run: () => showTaskling(t.name) });
+  else if (prompt) list.push({ label: `${rowName(prompt)} is waiting for an answer`, hint: "Waiting", run: () => select(prompt.id) });
+  for (const t of needingYou()) list.push({ label: `${t.name} couldn't start`, hint: "Waiting", run: () => showTaskling(t.name) });
   list.push({ label: "New terminal", hint: "Action", run: () => (goHome(), home?.focus()) });
   const entry = sessions.find((s) => s.id === selected);
-  if (entry && !runOf(entry) && entry.turns > 0 && !flow) list.push({ label: "Hatch a Taskling from this session", hint: "Action", run: () => void openHatch(entry) });
+  if (entry && !runOf(entry) && entry.turns > 0 && !flow) list.push({ label: "Hatch this session…", hint: "Action", run: () => void openHatch(entry) });
   list.push({ label: "All tasklings", hint: "Go to", run: goHome });
   for (const s of sessions.filter((s) => s.live || s.turns > 0).slice(0, 30)) {
     const folder = s.cwd?.split("/").filter(Boolean).pop() ?? "";
-    list.push({ label: rowName(s), hint: s.live ? `Terminal · ${folder}` : `Ended · ${folder}`, run: () => select(s.id) });
+    list.push({ label: rowName(s), hint: s.live ? folder : [folder, "ended"].filter(Boolean).join(", "), run: () => select(s.id) });
   }
   for (const t of library) {
     list.push({ label: t.name, hint: "Taskling", run: () => showTaskling(t.name) });
-    if (!("problem" in t) && !t.paused) list.push({ label: `Run ${t.name}…`, hint: "Opens its Run form", run: () => (showTaskling(t.name), page?.startRun()) });
+    if (!("problem" in t) && !t.paused) list.push({ label: `Run ${t.name}…`, hint: "Action", run: () => (showTaskling(t.name), page?.startRun()) });
   }
   list.push({ label: "Settings", hint: "Action", run: () => void settingsSheet?.open() });
   return list;
@@ -221,7 +221,7 @@ const STEERS_SHOWN = 4;
 function steered(s: Steer): string {
   switch (s.kind) {
     case "typed":
-      return s.text ? `“${s.text}”` : "You sent another prompt";
+      return s.text ? `“${s.text}”` : "You typed another prompt";
     case "sent_back":
       return s.text ? `Sent back: “${s.text}”` : "You sent its work back";
     case "interrupted":
@@ -248,16 +248,15 @@ function teachOffer(run: Run, entry: SessionEntry): HTMLElement | null {
       .then(() => selected === entry.id && showTaskling(run.taskling))
       .catch((error: Error) => {
         button.disabled = false;
-        say(`Couldn't start it: ${error.message}`);
+        say(`Couldn't suggest a change: ${error.message}`);
       });
   };
   return h(
     "section",
     { id: "teach-offer", "aria-labelledby": "teach-offer-title" },
-    h("h2", { id: "teach-offer-title" }, "You corrected this run"),
+    h("h2", { id: "teach-offer-title" }, "Your corrections"),
     h("ul", {}, ...steers.slice(0, STEERS_SHOWN).map((s) => h("li", {}, steered(s))), more > 0 ? h("li", { class: "c3" }, `and ${more} more`) : null),
-    h("p", { class: "c2" }, `Claude can suggest a change to ${run.taskling}'s recipe, so you don't have to say it next time. Nothing changes until you apply it.`),
-    h("button", { class: "btn primary", type: "button", id: "teach-run", onclick: teach }, "Suggest a change"),
+    h("button", { class: "btn", type: "button", id: "teach-run", onclick: teach }, "Suggest a change to the recipe"),
   );
 }
 
@@ -277,7 +276,7 @@ function resultCard(run: Run, entry: SessionEntry): HTMLElement | null {
   const reply = h(
     "div",
     { class: "reply" },
-    got.reply ? prose(got.reply) : h("p", { class: "c3" }, "No reply yet."),
+    got.reply ? prose(got.reply) : h("p", { class: "c3" }, entry.live ? "No reply yet." : "No reply."),
     got.error ? h("p", { class: "bad" }, `Couldn't read all of it: ${got.error}`) : null,
   );
   const files = h(
@@ -297,19 +296,20 @@ function resultCard(run: Run, entry: SessionEntry): HTMLElement | null {
           ),
         )
       : null,
-    got.more ? h("p", { class: "c3" }, "And more.") : null,
+    got.more ? h("p", { class: "c3" }, "More files aren't listed.") : null,
   );
   // The whole path is long and rarely needed: it's there when asked for.
-  const where = h("details", { class: "where" }, h("summary", { class: "c3" }, "Folder"), h("p", { class: "mono" }, output));
+  // Once it has ended, the line under the card gives it.
+  const where = entry.live && h("details", { class: "where" }, h("summary", { class: "c3" }, "Folder"), h("p", { class: "mono" }, output));
   // What it shows: a repaint with the same keeps the card (and its scroll).
   const key = JSON.stringify([got.reply, got.files, got.more, got.error, output, file && [file.path, file.text, file.error], entry.live]);
-  const card = { id: "result", "aria-label": "What it did", "data-key": key };
+  const card = { id: "result", "aria-label": "Run output", "data-key": key };
   const ended = entry.live ? "" : " ended";
   if (!file) {
-    files.append(where);
+    if (where) files.append(where);
     return h("section", { ...card, class: ended.trim() }, reply, files);
   }
-  reply.append(where);
+  if (where) reply.append(where);
   return h(
     "section",
     { ...card, class: `open${ended}` },
@@ -365,24 +365,24 @@ function noticeWaiting(): void {
     now.set(
       `run:${run.id}:${c.oid}:${c.state}`,
       c.state === "waiting"
-        ? [`${run.taskling} is waiting for your approval`, "Open Tasklings to look at its work."]
-        : [`Publishing ${run.taskling}'s work stopped`, "Open Tasklings to try again or send it back."],
+        ? [`${run.taskling} is waiting for your approval`, "Review it in Tasklings."]
+        : [`Publishing ${run.taskling} stopped`, "Try again or send it back in Tasklings."],
     );
   }
   for (const entry of sessions) {
     if (!entry.live || entry.waiting === null) continue;
-    now.set(`session:${entry.id}:${entry.waiting}`, ["Claude is waiting for you", "A terminal in Tasklings needs an answer."]);
+    now.set(`session:${entry.id}:${entry.waiting}`, ["Claude Code needs an answer", "In a Tasklings terminal."]);
   }
   // Keyed by the reason: the same problem at the next slot isn't news.
-  for (const t of needingYou()) now.set(`taskling:${t.name}:${t.needs_you}`, [`${t.name} couldn't start on its own`, "Open Tasklings to see why."]);
+  for (const t of needingYou()) now.set(`taskling:${t.name}:${t.needs_you}`, [`${t.name} couldn't start`, "See why in Tasklings."]);
   count = now.size;
   for (const run of runs.values()) {
     if (!run.closed) continue;
     now.set(
       `closed:${run.id}`,
       run.closed.why === "finished"
-        ? [`${run.taskling} finished`, "Open Tasklings to see what it did."]
-        : [`${run.taskling} was stopped before it finished`, "Open Tasklings to see why."],
+        ? [`${run.taskling} finished`, "See its output in Tasklings."]
+        : [`${run.taskling} was stopped before it finished`, "See why in Tasklings."],
     );
   }
   for (const key of [...noticed]) if (!now.has(key)) noticed.delete(key);
@@ -431,16 +431,16 @@ function askQuit(shell: Shell): void {
       h(
         "p",
         {},
-        `${plural(open.length, "terminal is", "terminals are")} still open. Claude Code keeps running in them after you quit, until you close them.` +
-          (running ? ` ${plural(running, "run keeps", "runs keep")} going either way.` : ""),
+        `${plural(open.length, "terminal is", "terminals are")} still open. Claude Code keeps running in ${open.length === 1 ? "it" : "them"} after you quit.` +
+          (running ? ` ${plural(running, "run keeps", "runs keep")} going too.` : ""),
       ),
       h(
         "div",
         { class: "actions" },
         h("button", { class: "btn", type: "button", id: "quit-cancel", onclick: () => answer(false, false) }, "Cancel"),
         h("span", { class: "grow" }),
-        h("button", { class: "btn", type: "button", id: "quit-keep", onclick: () => answer(true, false) }, "Keep them and quit"),
-        h("button", { class: "btn primary", type: "button", id: "quit-close", onclick: () => answer(true, true) }, "Close them and quit"),
+        h("button", { class: "btn", type: "button", id: "quit-keep", onclick: () => answer(true, false) }, "Quit"),
+        h("button", { class: "btn primary", type: "button", id: "quit-close", onclick: () => answer(true, true) }, "Close terminals and quit"),
       ),
     ),
   );
@@ -479,7 +479,7 @@ function say(text: string): void {
 function detail(entry: SessionEntry): string {
   const folder = entry.cwd?.split("/").filter(Boolean).pop() ?? "";
   const turns = entry.turns === 1 ? "1 turn" : `${entry.turns} turns`;
-  return folder ? `${folder} · ${turns}` : turns;
+  return folder ? `${folder}, ${turns}` : turns;
 }
 
 /** How long ago, as the sidebar says it: 18m, 2h, 1d. */
@@ -503,8 +503,8 @@ function waitingFor(entry: SessionEntry): { kind: "approve" | "fail" | "wait"; w
   const run = runOf(entry);
   const state = run?.checkpoint?.state;
   if (state === "waiting") return { kind: "approve", why: "Waiting for your approval" };
-  if (state === "failed" || state === "interrupted") return { kind: "fail", why: "Publishing stopped: needs you" };
-  if (entry.live && entry.waiting !== null) return { kind: "wait", why: `Waiting for you · ${entry.waiting}` };
+  if (state === "failed" || state === "interrupted") return { kind: "fail", why: "Publishing stopped" };
+  if (entry.live && entry.waiting !== null) return { kind: "wait", why: `Waiting for an answer: ${entry.waiting}` };
   return null;
 }
 
@@ -539,7 +539,7 @@ function dropRun(entry: SessionEntry, run: Run): void {
     if (selected !== entry.id) select(entry.id);
     say(`Couldn't remove it: ${why}`);
   };
-  if (DECIDING.includes(run.checkpoint?.state ?? "")) return refused("decide about its commit first");
+  if (DECIDING.includes(run.checkpoint?.state ?? "")) return refused("publish its commit or send it back first");
   (async () => {
     if (entry.live) await daemon.call("run.stop", { id: run.id });
     await removeRun(run, false);
@@ -561,7 +561,7 @@ function row(entry: SessionEntry, ambiguous = false): HTMLElement {
       "div",
       { class: "srow confirm", role: "alertdialog", "aria-label": "Remove run" },
       h("span", { class: "name" }, "Stop and remove it?"),
-      h("button", { type: "button", class: "btn small", onclick: () => ((closing = null), (shown = ""), renderSidebar()) }, "Keep"),
+      h("button", { type: "button", class: "btn small", onclick: () => ((closing = null), (shown = ""), renderSidebar()) }, "Cancel"),
       h("button", { type: "button", class: "btn small danger", id: "confirm-remove-run", onclick: () => dropRun(entry, run) }, "Remove"),
     );
   }
@@ -570,12 +570,12 @@ function row(entry: SessionEntry, ambiguous = false): HTMLElement {
       "div",
       { class: "srow confirm", role: "alertdialog", "aria-label": "Close terminal" },
       h("span", { class: "name" }, "Close it? Claude Code stops."),
-      h("button", { type: "button", class: "btn small", onclick: () => ((closing = null), (shown = ""), renderSidebar()) }, "Keep"),
+      h("button", { type: "button", class: "btn small", onclick: () => ((closing = null), (shown = ""), renderSidebar()) }, "Cancel"),
       h("button", { type: "button", class: "btn small danger", id: "confirm-close", onclick: () => dismiss(entry) }, "Close"),
     );
   }
   const waits = waitingFor(entry);
-  const why = waits ? waits.why : run ? `Run · ${run.taskling}` : detail(entry);
+  const why = waits ? waits.why : run ? `Run of ${run.taskling}` : detail(entry);
   // A run shows its taskling's mascot (as it was at start, once the taskling
   // is removed); a terminal, its agent.
   const owner = run ? library.find((t) => t.name === run.taskling) : undefined;
@@ -598,7 +598,7 @@ function row(entry: SessionEntry, ambiguous = false): HTMLElement {
       "span",
       { class: "name" },
       rowName(entry),
-      ambiguous && entry.cwd ? h("span", { class: "where" }, ` · ${entry.cwd.split("/").filter(Boolean).pop() ?? entry.cwd}`) : null,
+      ambiguous && entry.cwd ? h("span", { class: "where" }, ` ${entry.cwd.split("/").filter(Boolean).pop() ?? entry.cwd}`) : null,
     ),
     waits
       ? h("span", { class: `dot ${waits.kind}`, role: "img", "aria-label": why, title: why })
@@ -636,10 +636,10 @@ function cardKey(run: Run): string {
 
 /** Why a run's terminal is gone, for its notice. */
 const CLOSED = {
-  finished: "It ran on its own and finished, so Tasklings closed it. Mark it Done if it did the job.",
-  waiting: "It ran on its own and stopped at a prompt nobody could answer, so Tasklings stopped it.",
-  too_long: "It ran on its own for too long, so Tasklings stopped it.",
-  ended: "This run's terminal has ended.",
+  finished: "Finished unattended.",
+  waiting: "Stopped, because it reached a prompt while unattended.",
+  too_long: "Stopped, because it ran too long unattended.",
+  ended: "Ended.",
 } as const;
 
 /** States in which the user still has to decide. */
@@ -671,35 +671,34 @@ let confirmingDone: string | null = null;
  * its agent finished, with nobody watching, offers Done and Remove. */
 function doneOrStop(run: Run, live: boolean): HTMLElement {
   const stop = live
-    ? h("button", { class: "btn", type: "button", id: "stop-run", title: "Stops its terminal. A stopped run doesn't count as clean.", onclick: () => runAction(run, () => daemon.call("run.stop", { id: run.id })) }, "Stop run")
+    ? h("button", { class: "btn", type: "button", id: "stop-run", onclick: () => runAction(run, () => daemon.call("run.stop", { id: run.id })) }, "Stop run")
     : removeButton(run);
   if (run.checkpoint || run.published) return stop;
   if (confirmingDone === run.id) {
     return h(
       "span",
       { class: "range", role: "alertdialog", "aria-label": "Mark done", id: "done-confirm" },
-      h("span", { class: "c2" }, run.done_when ? `Did it get to: “${run.done_when}”?` : "Did it do the job?"),
-      h("button", { class: "btn", type: "button", onclick: () => ((confirmingDone = null), renderSession()) }, "Not yet"),
+      h("span", { class: "c2" }, `${live ? "This stops its terminal. " : ""}${run.done_when ? `Done when: “${run.done_when}”` : "Mark it done?"}`),
+      h("button", { class: "btn", type: "button", onclick: () => ((confirmingDone = null), renderSession()) }, "Cancel"),
       h(
         "button",
         {
           class: "btn primary",
           type: "button",
           id: "done-yes",
-          title: live ? "Stops its terminal and counts as a clean run" : "Counts as a clean run",
           onclick: () => {
             confirmingDone = null;
             runAction(run, () => daemon.call("run.done", { id: run.id }));
           },
         },
-        "Yes, it's done",
+        "Mark done",
       ),
     );
   }
   return h(
     "span",
     { class: "range" },
-    h("button", { class: "btn", type: "button", id: "done-run", title: live ? "It finished with nothing to publish. Stops it and counts as a clean run." : "It did the job. Counts as a clean run.", onclick: () => ((confirmingDone = run.id), renderSession()) }, "Done"),
+    h("button", { class: "btn", type: "button", id: "done-run", onclick: () => ((confirmingDone = run.id), renderSession()) }, "Mark done…"),
     stop,
   );
 }
@@ -710,11 +709,11 @@ function doneOrStop(run: Run, live: boolean): HTMLElement {
 async function removeRun(run: Run, force: boolean): Promise<void> {
   const done = await daemon.call("run.remove", { id: run.id, force });
   forceRemove.delete(run.id);
-  const kept = done.kept_branch ? ` The branch ${done.kept_branch} stays because its commits aren't on the remote.` : "";
+  const kept = done.kept_branch ? ` Kept the branch ${done.kept_branch}, whose commits aren't on the remote.` : "";
   const remote = done.remote_branches.length
-    ? ` It published ${done.remote_branches.join(", ")}, which may still be on the remote. Delete ${done.remote_branches.length === 1 ? "it" : "them"} there when you're done.`
+    ? ` It published ${done.remote_branches.join(", ")}, which may still be on the remote.`
     : "";
-  say(run.folder ? `Removed the ${run.taskling} run. What it wrote stays in ${run.folder.output}.` : `Removed the ${run.taskling} run.${kept}${remote}`);
+  say(run.folder ? `Removed the ${run.taskling} run. Its output is still in ${run.folder.output}.` : `Removed the ${run.taskling} run.${kept}${remote}`);
 }
 
 /** The run bar's Remove: with force once the daemon has said what it would discard. */
@@ -732,7 +731,7 @@ function removeButton(run: Run): HTMLElement {
     });
   return h(
     "button",
-    { class: force ? "btn danger" : "btn", type: "button", id: "remove-run", disabled: deciding, title: deciding ? "Decide about its commit first" : false, onclick: remove },
+    { class: force ? "btn danger" : "btn", type: "button", id: "remove-run", disabled: deciding, title: deciding ? "Publish its commit or send it back first" : false, onclick: remove },
     force ? "Discard changes and remove" : "Remove run",
   );
 }
@@ -798,13 +797,13 @@ function checkpointCard(run: Run): HTMLElement | null {
           { class: "c3" },
           `${diff.total_commits === 1 ? "1 commit" : `${diff.total_commits} commits`} ${
             run.publish === "branch"
-              ? `straight onto ${run.base}${diff.remote ? ` on ${diff.remote}` : ""}, with no pull request`
+              ? `straight to ${run.base}${diff.remote ? ` on ${diff.remote}` : ""}, no pull request`
               : `to ${diff.branch}${diff.remote ? ` on ${diff.remote}` : ""}${
-                  diff.pull_request ? `, then a draft pull request into ${run.base}` : " (this remote can't host a pull request)"
+                  diff.pull_request ? `, then a draft pull request into ${run.base}` : " (this remote can't host pull requests)"
                 }`
           }${diff.total_commits > diff.commits.length ? ` (the newest ${diff.commits.length} listed)` : ""}:`,
         ),
-        h("ul", { class: "commits" }, ...diff.commits.map((k) => h("li", {}, h("code", {}, k.oid.slice(0, 7)), " ", k.subject, k.before_run ? h("span", { class: "c3" }, ` (yours, on ${run.base} before the run; not pushed yet)`) : null))),
+        h("ul", { class: "commits" }, ...diff.commits.map((k) => h("li", {}, h("code", {}, k.oid.slice(0, 7)), " ", k.subject, k.before_run ? h("span", { class: "c3" }, ` (yours, already on ${run.base}, not pushed yet)`) : null))),
         h("pre", { class: "diff stat" }, diff.stat),
         h(
           "details",
@@ -815,48 +814,48 @@ function checkpointCard(run: Run): HTMLElement | null {
               else openPatches.delete(diffKey(run));
             },
           },
-          h("summary", {}, "The changes"),
-          h("pre", { class: "diff" }, ...patchLines(diff.patch), diff.truncated ? "\n… (cut short: see the branch for the rest)" : ""),
+          h("summary", {}, "Diff"),
+          h("pre", { class: "diff" }, ...patchLines(diff.patch), diff.truncated ? "\n… (cut short)" : ""),
         ),
       ]
     : diffFailed.has(diffKey(run))
       ? [
-          h("p", { class: "note bad" }, "Couldn't load what would be published."),
+          h("p", { class: "note bad" }, "Couldn't load the diff."),
           h("button", { class: "btn", type: "button", onclick: () => (diffFailed.delete(diffKey(run)), renderSession()) }, "Try again"),
         ]
-      : [h("p", { class: "c3" }, "Loading what would be published…")];
+      : [h("p", { class: "c3" }, "Loading the diff…")];
   const body: (HTMLElement | null)[] =
     c.state === "published"
       ? run.publish === "branch"
-        ? [h("p", {}, `Published ${short} straight onto ${run.base}.`)]
+        ? [h("p", {}, `Pushed ${short} to ${run.base}.`)]
         : [
             h(
               "p",
               {},
               `Published ${short} on ${destination(run)}. `,
               // Only an opened pull request is a link.
-              c.pr?.url ? h("a", { href: c.pr.url, target: "_blank", rel: "noopener noreferrer" }, "Open the pull request") : "No pull request: this remote can't host one.",
+              c.pr?.url ? h("a", { href: c.pr.url, target: "_blank", rel: "noopener noreferrer" }, "Open the pull request") : "This remote can't host pull requests.",
             ),
           ]
       : c.state === "publishing"
         ? [h("p", {}, `Publishing ${short} ${run.publish === "branch" ? "onto" : "on"} ${destination(run)}…`)]
         : [
-            h("p", {}, h("strong", {}, run.taskling), ` wants to publish ${short}.`),
+            h("p", {}, h("strong", {}, "Ready to publish"), " ", h("code", {}, short)),
             h("p", { class: "summary" }, c.summary),
-            c.state === "interrupted" ? h("p", { class: "note bad" }, "Publishing was interrupted. Try again to finish it, or send it back.") : null,
+            c.state === "interrupted" ? h("p", { class: "note bad" }, "Publishing was interrupted.") : null,
             c.untracked?.length
               ? h("p", { class: "note" }, `Not in the commit (untracked): ${c.untracked.join(", ")}`)
               : null,
             // A run on its own couldn't ask: what it skipped instead.
             c.refused?.length
-              ? h("div", { class: "note warn", id: "refused" }, h("p", {}, "Refused because nobody could answer:"), h("ul", { class: "plain" }, ...c.refused.map((r) => h("li", { class: "mono" }, r))))
+              ? h("div", { class: "note warn", id: "refused" }, h("p", {}, "Refused while unattended:"), h("ul", { class: "plain" }, ...c.refused.map((r) => h("li", { class: "mono" }, r))))
               : null,
             outcome("Push", c.push),
             outcome("Pull request", c.pr),
             ...what,
             // Beside the decision, not at the end of a folded patch.
             diff?.truncated
-              ? h("p", { class: "note bad", id: "cut-short" }, "The changes above are cut short. Check the branch for the rest before you approve.")
+              ? h("p", { class: "note bad", id: "cut-short" }, "The diff above is cut short. Check the branch for the rest before you approve.")
               : null,
             h(
               "div",
@@ -887,7 +886,7 @@ function tasklingRow(t: TasklingRow): HTMLElement {
       type: "button",
       class: "session taskling",
       "data-name": t.name,
-      title: "problem" in t ? "Doesn't load: see its page" : t.description,
+      title: "problem" in t ? "Doesn't load" : t.description,
       "aria-current": String(page?.name === t.name),
       onclick: () => showTaskling(t.name),
     },
@@ -896,7 +895,7 @@ function tasklingRow(t: TasklingRow): HTMLElement {
     "problem" in t
       ? h("span", { class: "dot wait", role: "img", "aria-label": "Doesn't load" })
       : t.needs_you !== null
-        ? h("span", { class: "dot wait", role: "img", "aria-label": "Couldn't start on its own", title: t.needs_you })
+        ? h("span", { class: "dot wait", role: "img", "aria-label": "Couldn't start", title: t.needs_you })
         : null,
   );
 }
@@ -1033,12 +1032,11 @@ function renderChrome(): void {
       waiting
         ? h(
             "button",
-            { type: "button", class: "link warn", id: "next-waiting", title: "Go to the next thing waiting for you", onclick: goToNextWaiting },
-            `${waiting} waiting for you`,
+            { type: "button", class: "link warn", id: "next-waiting", onclick: goToNextWaiting },
+            `${waiting} waiting`,
           )
         : null,
-      running ? h("span", {}, `${running} ${running === 1 ? "run" : "runs"} going`) : null,
-      library.length ? h("span", {}, `${library.length} ${library.length === 1 ? "taskling" : "tasklings"}`) : null,
+      running ? h("span", {}, `${running} running`) : null,
     ].filter((e): e is HTMLElement => e !== null),
   );
 }
@@ -1060,7 +1058,7 @@ function renderSession(): void {
       return;
     }
     if (run) {
-      main.replaceChildren(h("p", { id: "notice" }, "Starting the run…"));
+      main.replaceChildren(h("p", { id: "notice" }, "Starting…"));
       return;
     }
     // Nothing on screen: Home (kept while it stays, so typing isn't lost).
@@ -1090,8 +1088,8 @@ function renderSession(): void {
               return;
             }
             const row = (await daemon.call("session.importable", {})).sessions.find((s) => s.id === id);
-            if (row?.error) throw new Error(`Couldn't bring it in: ${row.error}`);
-            if (Date.now() > deadline) throw new Error("Still reading it; it'll appear under Recent when done.");
+            if (row?.error) throw new Error(`Couldn't import it: ${row.error}`);
+            if (Date.now() > deadline) throw new Error("Still importing. It will appear under Recent.");
             await new Promise((done) => setTimeout(done, 400));
           }
         },
@@ -1113,7 +1111,7 @@ function renderSession(): void {
       : removeButton(run)
     : h(
         "button",
-        { class: `btn ${full ? "hatch-full" : "hatch-soft"}`, type: "button", id: "hatch", disabled: entry.turns === 0, onclick: () => void openHatch(entry) },
+        { class: `btn ${full ? "primary" : "hatch-soft"}`, type: "button", id: "hatch", disabled: entry.turns === 0, onclick: () => void openHatch(entry) },
         egg,
         resume ? "Resume hatching" : "Hatch a Taskling",
         h("kbd", {}, "⇧⌘H"),
@@ -1154,16 +1152,16 @@ function renderSession(): void {
       run?.status === "failed"
         ? `This run couldn't start: ${run.start_error ?? "it was interrupted while starting"}`
         : run?.folder
-          ? `${CLOSED[run.closed?.why ?? "ended"]} What it wrote stays in ${run.folder.output}.`
+          ? `${CLOSED[run.closed?.why ?? "ended"]} Output is in ${run.folder.output}.`
           : run
             ? `${CLOSED[run.closed?.why ?? "ended"]} ${
                 run.started_by === "replay"
-                  ? "It was a replay, so nothing is published."
+                  ? "A replay publishes nothing."
                   : run.remote === null
-                  ? `${run.repo} has no remote, so nothing was published: its commits stay on ${run.branch}, for you to merge.`
-                  : "Its work stays on its branch."
+                  ? `${run.repo} has no remote, so nothing was published. The commits are on ${run.branch}.`
+                  : run.published ? "" : `Any commits are on ${run.branch}.`
               }`
-            : "This terminal has ended. You can still hatch from it.";
+            : "This terminal has ended.";
     const compare =
       run?.started_by === "replay" && run.status !== "failed"
         ? h("p", { class: "after" }, h("button", { class: "btn primary", type: "button", id: "compare-run", onclick: () => compareRun(run) }, "Compare with your session"))
@@ -1248,8 +1246,8 @@ async function refreshUnfinished(): Promise<void> {
   }
 }
 
-/** Where an unfinished attempt is, in the hatch's own words. */
-const ATTEMPT_AT: Record<string, string> = { drafting: "drafting the recipe", review: "the recipe", interview: "the questions", finalizing: "the final pass", naming: "naming it" };
+/** The hatch step an unfinished attempt is at. */
+const ATTEMPT_AT: Record<string, string> = { drafting: "Recipe", review: "Recipe", interview: "Questions", finalizing: "Questions", naming: "Name" };
 
 /** A session with several hatches under way: which one to go on with. */
 function chooseHatch(entry: SessionEntry, attempts: Attempt[]): void {
@@ -1266,21 +1264,21 @@ function chooseHatch(entry: SessionEntry, attempts: Attempt[]): void {
         "div",
         { class: "detail", id: "hatch-choice" },
         h("h1", {}, entry.title ?? "This session"),
-        h("p", { class: "c2" }, `${attempts.length} unfinished hatches from this session. Continue one, or start another.`),
+        h("p", { class: "c2" }, `${attempts.length} unfinished hatches from this session.`),
         h(
           "ul",
-          { class: "plain" },
+          { class: "plain rows" },
           ...attempts.map((a) =>
             h(
               "li",
               {},
               h("button", { class: "link", type: "button", "data-attempt": a.id, onclick: () => void openHatch(entry, false, a.id) }, turns(a)),
-              h("span", { class: "c2" }, a.describe ? ` · ${a.describe}` : ""),
-              h("span", { class: "c3" }, ` · at ${ATTEMPT_AT[a.stage] ?? a.stage}`),
+              h("span", { class: "c2" }, a.describe ?? ""),
+              h("span", { class: "c3" }, ATTEMPT_AT[a.stage] ?? a.stage),
             ),
           ),
         ),
-        h("div", { class: "range" }, h("button", { class: "btn", type: "button", id: "hatch-new", onclick: () => void openHatch(entry, true) }, "Start a new one")),
+        h("div", { class: "range" }, h("button", { class: "btn", type: "button", id: "hatch-new", onclick: () => void openHatch(entry, true) }, "New hatch")),
       ),
     ),
   );
@@ -1435,7 +1433,7 @@ async function start(): Promise<void> {
     // changes with it); in a browser, the user opens the new address.
     const shell = desktop();
     if (shell) {
-      notice("Tasklings restarted. Reconnecting…");
+      notice("Lost the connection. Reconnecting…");
       shell.reconnect();
     } else {
       notice("Lost the connection. Run tasklings open again.");

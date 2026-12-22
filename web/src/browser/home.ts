@@ -12,20 +12,25 @@ import { desktop } from "./shell.js";
 
 /** What to do about a missing tool, in one line. */
 const INSTALL: Record<string, string> = {
-  claude: "Install Claude Code, then check again.",
-  tmux: "Install it with: brew install tmux, then check again.",
-  git: "Install it with: xcode-select --install, then check again.",
+  claude: "Install Claude Code.",
+  tmux: "brew install tmux",
+  git: "xcode-select --install",
 };
 
 /** How a run went, in words. */
-export const RESULT: Record<RunResult, string> = {
+const RESULT: Record<RunResult, string> = {
   running: "Running",
   published: "Published",
-  failed: "Didn't start",
+  failed: "Couldn't start",
   done: "Done",
   stopped: "Stopped",
-  ended: "Ended unpublished",
+  ended: "Not published",
 };
+
+/** The same, for where it works: a folder run has nothing to publish. */
+export function resultText(result: RunResult, place: Place = "repo"): string {
+  return place === "folder" && result === "ended" ? "Ended" : RESULT[result];
+}
 
 /** How often to ask whether the tool check has finished. */
 const POLL_MS = 500;
@@ -44,19 +49,19 @@ export function ago(ms: number): string {
   return hours < 24 ? `${hours}h ago` : `${Math.floor(hours / 24)}d ago`;
 }
 
-/** "2 of 3 published" (or done, for a taskling that works in a folder), or
- * that there were none, over the stats' window. */
-export function recentRuns(stats: { days: number; total: number; published: number; done: number }, place: Place = "repo"): string {
-  if (!stats.total) return `No runs in ${stats.days} days`;
+/** "2 of 3 published" (or done, for a taskling that works in a folder), over
+ * the window its column names. */
+function recentRuns(stats: { total: number; published: number; done: number }, place: Place = "repo"): string {
+  if (!stats.total) return "—";
   return place === "folder" ? `${stats.done} of ${stats.total} done` : `${stats.published} of ${stats.total} published`;
 }
 
-export function lastRun(last: RunRecord | null, place: Place = "repo"): string {
-  if (!last) return "Never run";
-  // A folder run has nothing to publish.
-  const result = place === "folder" && last.result === "ended" ? "Ended" : RESULT[last.result];
-  return `${result} · ${ago(last.started_ms)}`;
+function lastRun(last: RunRecord | null, place: Place = "repo"): string {
+  return last ? `${resultText(last.result, place)} ${ago(last.started_ms)}` : "Never";
 }
+
+const blocking = (t: Tool): boolean => t.required && t.version === null;
+const blockingTools = (tools: Tool[] | null): boolean => (tools ?? []).some(blocking);
 
 export interface HomeActions {
   /** Starts Claude Code in `cwd`; rejects with why it couldn't. */
@@ -247,6 +252,8 @@ export class Home {
       });
   }
 
+  private toolsOpen = false;
+
   private render(): void {
     if (this.dead) return;
     if (this.looking) {
@@ -293,7 +300,7 @@ export class Home {
   }
 
   /** `blocked`: required tools that are missing (a terminal can't open
-   * without them, so the button says so instead of failing). */
+   * without them; what to do is right above). */
   private openSection(blocked: string[]): HTMLElement {
     const value = this.cwd ?? this.folders[0] ?? "";
     const input = Object.assign(
@@ -301,7 +308,7 @@ export class Home {
         type: "text",
         id: "home-cwd",
         "aria-label": "Folder to open Claude Code in",
-        placeholder: "Folder, e.g. ~/code/project",
+        placeholder: "~/code/project",
         spellcheck: "false",
         oninput: (e) => (this.cwd = (e.target as HTMLInputElement).value),
         onkeydown: (e) => {
@@ -320,7 +327,7 @@ export class Home {
         input,
         h(
           "button",
-          { class: "btn primary", type: "button", id: "home-open", disabled: this.opening || blocked.length > 0, onclick: () => this.start(input.value) },
+          { class: "btn primary", type: "button", id: "home-open", disabled: this.opening || blocked.length > 0, title: blocked.length ? `Needs ${blocked.join(" and ")}` : false, onclick: () => this.start(input.value) },
           this.opening ? "Opening…" : "Open terminal",
           // A browser tab keeps ⌘T for itself.
           desktop() ? h("kbd", {}, "⌘T") : null,
@@ -332,11 +339,10 @@ export class Home {
             { class: "chips", role: "group", "aria-label": "Recent folders" },
             h("span", { class: "c3" }, "Recent:"),
             ...this.folders.map((folder) =>
-              h("button", { class: "link", type: "button", title: folder, onclick: () => this.start(folder) }, folder.split("/").filter(Boolean).pop() ?? folder),
+              h("button", { class: "link", type: "button", title: folder, disabled: blocked.length > 0, onclick: () => this.start(folder) }, folder.split("/").filter(Boolean).pop() ?? folder),
             ),
           )
         : null,
-      blocked.length ? h("p", { class: "flat c3", id: "open-blocked" }, `Install ${blocked.join(" and ")} first (above), then Check again.`) : null,
       this.error ? h("p", { class: "note bad", role: "alert" }, this.error) : null,
     );
   }
@@ -349,7 +355,7 @@ export class Home {
           "tr",
           { class: "click", tabindex: "0", "data-name": t.name, onclick: open, onkeydown: (e) => (e as KeyboardEvent).key === "Enter" && open() },
           h("td", { class: "sp" }, mascot(defaultLook(t.name), "mini")),
-          h("td", {}, h("div", { class: "nm" }, t.name), h("div", { class: "job bad" }, "Doesn't load: open it to see why")),
+          h("td", {}, h("div", { class: "nm" }, t.name), h("div", { class: "job bad" }, "Doesn't load")),
           h("td", {}),
           h("td", {}),
           h("td", {}),
@@ -372,7 +378,7 @@ export class Home {
               class: "btn rowact",
               type: "button",
               disabled: t.paused || t.engine === "codex",
-              title: t.paused ? "Paused: resume it to run it" : false,
+              title: t.paused ? "Paused" : false,
               onclick: (e) => {
                 e.stopPropagation();
                 this.actions.run(t.name);
@@ -385,15 +391,14 @@ export class Home {
     });
     return h(
       "section",
-      {},
-      h("h2", {}, "Your tasklings"),
+      { "aria-label": "Tasklings" },
       h(
         "div",
         { class: "tbl" },
         h(
           "table",
           { class: "lib" },
-          h("thead", {}, h("tr", {}, h("th", {}), h("th", {}, "Taskling"), h("th", { class: "hide-sm" }, "Last 30 days"), h("th", { class: "hide-sm" }, "Last run"), h("th", {}))),
+          h("thead", {}, h("tr", {}, h("th", {}), h("th", {}, "Name"), h("th", { class: "hide-sm" }, "Last 30 days"), h("th", { class: "hide-sm" }, "Last run"), h("th", {}))),
           h("tbody", {}, ...rows),
         ),
       ),
@@ -408,12 +413,12 @@ export class Home {
       "problem" in s
         ? h("div", { class: "job bad", title: s.problem }, s.problem)
         : s.standing === "taken"
-          ? h("div", { class: "job" }, "You already have another taskling or skill with this name.")
+          ? h("div", { class: "job" }, "Name already used by one of your tasklings or skills.")
           : h("div", { class: "job" }, s.description);
     return h(
       "section",
       { id: "shared-list" },
-      h("h2", {}, "Shared in your repositories"),
+      h("h2", {}, "In your repositories"),
       this.sharedError ? h("p", { class: "note bad", role: "alert" }, this.sharedError) : null,
       h(
         "div",
@@ -431,7 +436,7 @@ export class Home {
                 h("td", { class: "sp" }, mascot(!("problem" in s) && s.look ? safeLook(s.look, defaultLook(s.name)) : defaultLook(s.name), "mini")),
                 h("td", {}, h("div", { class: "nm" }, s.name), about(s)),
                 h("td", { class: "c2 hide-sm mono where", title: s.repo }, folderName(s.repo)),
-                h("td", { class: "act" }, "problem" in s || s.standing === "taken" ? null : h("button", { class: "btn", type: "button", onclick: () => void this.look(s) }, s.standing === "update" ? "See update" : "Look it over")),
+                h("td", { class: "act" }, "problem" in s || s.standing === "taken" ? null : h("button", { class: "btn", type: "button", onclick: () => void this.look(s) }, s.standing === "update" ? "Review update" : "Review")),
               ),
             ),
           ),
@@ -446,14 +451,13 @@ export class Home {
         "section",
         {},
         h("h2", {}, "No tasklings yet"),
-        h("p", { class: "flat c2" }, "Work in a terminal as usual. When a session goes well, press Hatch a Taskling (⇧⌘H) to make it repeatable."),
+        h("p", { class: "flat c2" }, "Open a terminal and work as usual. To save a session as a taskling, press Hatch a Taskling (⇧⌘H)."),
       );
     }
     return h(
       "section",
       {},
-      h("h2", {}, "Hatch from a recent session"),
-      h("p", { class: "c2 lede" }, "Pick a session you'd like to repeat."),
+      h("h2", {}, "Recent sessions"),
       h(
         "div",
         { class: "tbl" },
@@ -467,7 +471,7 @@ export class Home {
               h(
                 "tr",
                 {},
-                h("td", {}, h("div", { class: "nm" }, s.title ?? "Untitled session"), h("div", { class: "job" }, `${s.cwd?.split("/").filter(Boolean).pop() ?? ""} · ${s.turns === 1 ? "1 turn" : `${s.turns} turns`}`)),
+                h("td", {}, h("div", { class: "nm" }, s.title ?? "Untitled session"), h("div", { class: "job" }, [folderName(s.cwd ?? ""), s.turns === 1 ? "1 turn" : `${s.turns} turns`].filter(Boolean).join(", "))),
                 h("td", { class: "c2 hide-sm" }, s.started_ms ? ago(s.started_ms) : ""),
                 h("td", { class: "act" }, h("button", { class: "btn", type: "button", "data-hatch": s.id, onclick: () => this.actions.hatch(s) }, "Hatch")),
               ),
@@ -485,17 +489,15 @@ export class Home {
     const has = { claude: all.some((s) => s.from === "claude"), codex: all.some((s) => s.from === "codex") };
     const from = has[this.outsideFrom] ? this.outsideFrom : has.claude ? "claude" : "codex";
     const list = all.filter((s) => s.from === from).slice(0, OUTSIDE_SHOWN);
-    const size = (bytes: number) => (bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / (1024 * 1024)).toFixed(1)} MB`);
     const pick = (which: "claude" | "codex", label: string) =>
       h("button", { type: "button", "data-from": which, "aria-pressed": String(from === which), onclick: () => ((this.outsideFrom = which), this.render()) }, label);
-    const agents = has.claude && has.codex ? "Claude Code or Codex" : has.codex ? "Codex" : "Claude Code";
     return h(
       "section",
       { id: "outside" },
-      h("div", { class: "outside-head" }, h("h2", {}, "Earlier sessions"), has.claude && has.codex ? h("div", { class: "seg", role: "group", "aria-label": "Agent" }, pick("claude", "Claude Code"), pick("codex", "Codex")) : null),
-      h("p", { class: "c2 lede" }, `Ones you ran in ${agents} yourself, outside Tasklings. Hatch one to make it a taskling; nothing is read until you do.${this.codex.listing ? " Looking for Codex sessions…" : ""}`),
+      h("div", { class: "outside-head" }, h("h2", {}, `Other ${has.claude && has.codex ? "" : has.codex ? "Codex " : "Claude Code "}sessions`), has.claude && has.codex ? h("div", { class: "seg", role: "group", "aria-label": "Agent" }, pick("claude", "Claude Code"), pick("codex", "Codex")) : null),
+      h("p", { class: "c2 lede" }, `Run outside Tasklings.${this.codex.listing ? " Listing Codex sessions…" : ""}`),
       this.outsideError ? h("p", { class: "note bad", role: "alert" }, this.outsideError) : null,
-      this.codex.error ? h("p", { class: "note c2", id: "codex-error" }, `Codex sessions couldn't be listed: ${this.codex.error}`) : null,
+      this.codex.error ? h("p", { class: "note c2", id: "codex-error" }, `Couldn't list Codex sessions: ${this.codex.error}`) : null,
       h(
         "div",
         { class: "tbl" },
@@ -511,7 +513,6 @@ export class Home {
                 {},
                 h("td", { class: "mono" }, s.folder, s.error ? h("div", { class: "job bad" }, s.error) : null),
                 h("td", { class: "c2 hide-sm" }, ago(s.modified_ms)),
-                h("td", { class: "c3 hide-sm num" }, s.bytes === null ? "" : size(s.bytes)),
                 h(
                   "td",
                   { class: "act" },
@@ -532,35 +533,32 @@ export class Home {
         {},
         h("td", { class: "mono" }, t.name),
         t.version !== null
-          ? h("td", { class: "c2" }, h("span", { class: "ok", "aria-label": "found" }, "✓ "), t.version)
+          ? h("td", { class: "c2" }, t.version)
           : h("td", { class: t.required ? "bad" : "c3" }, t.required ? "Missing" : "Not installed"),
-        h("td", { class: "c3" }, t.version === null ? (t.required ? (INSTALL[t.name] ?? "Required.") : (t.why ?? "")) : ""),
+        h("td", { class: t.required && t.name !== "claude" ? "c2 mono" : "c2" }, t.version === null ? (t.required ? (INSTALL[t.name] ?? "") : (t.why ?? "")) : ""),
       );
     // Something blocks: only what does comes first; the tools that are fine
     // fold away.
-    const blocking = (t: Tool) => t.required && t.version === null;
     const rows = (tools ?? []).filter((t) => !urgent || blocking(t)).map(row);
     const fine = urgent ? (tools ?? []).filter((t) => !blocking(t)) : [];
     if (settingsProblem) {
       rows.push(h("tr", {}, h("td", { class: "mono" }, "settings"), h("td", { class: "bad" }, "Runs blocked"), h("td", { class: "c3" }, `${settingsProblem.path} ${settingsProblem.problem}.`)));
     }
     const pending = tools === null;
+    const again = h("button", { class: "link", type: "button", id: "check-again", disabled: pending, onclick: () => void this.checkAgain() }, "Check again");
+    const table = pending && !settingsProblem ? h("p", { class: "flat c3" }, "Checking…") : h("table", { class: "tools" }, h("tbody", {}, ...rows));
+    // Nothing blocks: there to look up, not to read.
+    if (!urgent) {
+      return h("section", { class: "tools", id: "tools" }, h("details", { open: this.toolsOpen, ontoggle: (e) => (this.toolsOpen = (e.target as HTMLDetailsElement).open) }, h("summary", { class: "c2" }, "Tools"), table, again));
+    }
     return h(
       "section",
-      { class: urgent ? "tools urgent" : "tools", id: "tools" },
-      h(
-        "h2",
-        {},
-        urgent ? "Tasklings needs these first" : "Tools",
-        h("span", { class: "grow" }),
-        h("button", { class: "link", type: "button", id: "check-again", disabled: pending, onclick: () => void this.checkAgain() }, "Check again"),
-      ),
-      pending && !settingsProblem ? h("p", { class: "flat c3" }, "Checking…") : h("table", { class: "tools" }, h("tbody", {}, ...rows)),
+      { class: "tools urgent", id: "tools" },
+      h("h2", {}, blockingTools(tools) ? "Missing tools" : "Claude Code settings", h("span", { class: "grow" }), again),
+      table,
       fine.length ? h("details", { class: "fine" }, h("summary", { class: "c3" }, `${fine.length} other tools`), h("table", { class: "tools" }, h("tbody", {}, ...fine.map(row)))) : null,
       // Tasklings looks where your login shell looked when it started.
-      urgent && !pending
-        ? h("p", { class: "flat c3" }, "Still missing after installing? Tasklings keeps the PATH it started with. Run tasklings stop, then open it again.")
-        : null,
+      pending || !blockingTools(tools) ? null : h("p", { class: "flat c3" }, "Installed but still missing? Tasklings uses the PATH it started with. Run tasklings stop, then open it again."),
     );
   }
 }

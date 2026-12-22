@@ -74,17 +74,22 @@ test("a folder run shows what it wrote and said, and leaves the user's files", a
 
   await page.locator('.session.taskling[data-name="walk"]').click();
   // Nothing about publishing.
-  await expect(page.locator(".facts")).toContainText("A new folder each run");
-  await expect(page.locator(".facts")).not.toContainText("Publishes");
+  await expect(page.locator("#may summary")).toContainText("New folder each run");
+  await expect(page.locator("#permissions")).toBeHidden();
+  await page.locator("#may summary").click();
+  await expect(page.locator("#permissions")).toContainText("Changing files anywhere else asks first.");
+  // A run's agent is refused these, never asked about them.
+  await expect(page.locator("#permissions tr").filter({ hasText: "Asks first" }).last()).not.toContainText(/git push|gh pr create/);
+  await expect(page.locator("#permissions")).not.toContainText("Publishes");
   // On its own: a schedule in a folder Claude Code trusts; no CI, no branch.
   await page.locator("#automate").click();
   await expect(page.locator("#plan-folder")).toBeVisible();
-  await expect(page.getByText("Claude Code must already trust it")).toBeVisible();
+  await expect(page.getByText("Pick a folder Claude Code already trusts")).toBeVisible();
   await expect(page.locator('input[data-on="ci"]')).toHaveCount(0);
   await expect(page.locator('input[data-on="once"]')).toBeVisible();
   await expect(page.locator("#plan-repo")).toHaveCount(0);
   await expect(page.locator("#plan-base")).toHaveCount(0);
-  await expect(page.getByText("the run ends when it finishes")).toBeVisible();
+  await expect(page.locator("#permissions")).toContainText("Changing files anywhere else is refused.");
   await page.getByRole("button", { name: "Cancel" }).click();
 
   // A folder, not a repository and branch.
@@ -172,7 +177,7 @@ test("a folder run shows what it wrote and said, and leaves the user's files", a
   // Done finishes it; removing it keeps every file.
   await page.locator("#done-run").click();
   await page.locator("#done-yes").click();
-  await expect(page.locator("#notice")).toContainText(`What it wrote stays in ${run.folder.output}`);
+  await expect(page.locator("#notice")).toContainText(`Output is in ${run.folder.output}`);
   await expect(said.locator("p").first()).toHaveText("Changed it in walk.md too.");
   // What the user had to say is offered back as a change to the recipe.
   await expect(page.locator("#teach-offer li")).toHaveText(["“Make it 5”", "“It rains”"]);
@@ -182,9 +187,9 @@ test("a folder run shows what it wrote and said, and leaves the user's files", a
   expect(readFileSync(join(walks, "notes.md"), "utf8")).toBe("mine\n");
   expect(existsSync(join(run.folder.output, "walk.md"))).toBe(true);
 
-  // Its page counts it as done, not unpublished.
+  // Its page says it was done, not unpublished.
   await page.locator('.session.taskling[data-name="walk"]').click();
-  await expect(page.locator(".facts")).toContainText("1 of 1 done");
+  await expect(page.locator("#runs tbody tr")).toContainText("Done");
   // Its runs come before its recipe; more than a handful wait to be asked for.
   const headings = await page.locator(".detail section h2").allTextContents();
   expect(headings.findIndex((t) => t.startsWith("Runs"))).toBe(0);
@@ -234,7 +239,7 @@ test("inside the desktop app, a run that ends on its own says so once", async ({
   ]);
   expect(await asked("notify")).toEqual([]);
   at(9 * 60 + 1);
-  await expect.poll(() => asked("notify")).toEqual([{ title: "walk finished", body: "Open Tasklings to see what it did." }]);
+  await expect.poll(() => asked("notify")).toEqual([{ title: "walk finished", body: "See its output in Tasklings." }]);
   // News, not something waiting: the Dock badge doesn't count it.
   expect((await asked("attention")).pop()).toEqual({ count: 0 });
   // Marking it done sends the run again; it isn't news twice.

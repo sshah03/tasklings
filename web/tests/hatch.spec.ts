@@ -70,7 +70,7 @@ test("a session hatches into an installed taskling", async ({ page }) => {
 
   // A repeatable-looking session gets the full Hatch button.
   const hatch = page.locator("#hatch");
-  await expect(hatch).toHaveClass(/hatch-full/);
+  await expect(hatch).toHaveClass(/primary/);
   await hatch.click();
 
   // Step 1: describe and pick the turns.
@@ -157,7 +157,7 @@ test("a session hatches into an installed taskling", async ({ page }) => {
   await page.locator("#next").click();
 
   // Step 4: only the name and look; a name that isn't a command can't go on.
-  await expect(page.locator(".stepper li[aria-current=step]")).toContainText("Name and look");
+  await expect(page.locator(".stepper li[aria-current=step]")).toContainText("Name");
   await expect(page.getByText("What it will do")).toHaveCount(0);
   await page.locator("#tname").fill("Fix Tests");
   await expect(page.locator("#next")).toBeDisabled();
@@ -178,7 +178,7 @@ test("a session hatches into an installed taskling", async ({ page }) => {
   await expect(groups).toHaveCount(questions.length);
   for (let i = 0; i < questions.length; i++) await groups.nth(i).getByRole("radio").first().check();
   await page.locator("#next").click();
-  await expect(page.locator(".stepper li[aria-current=step]")).toContainText("Name and look");
+  await expect(page.locator(".stepper li[aria-current=step]")).toContainText("Name");
   await expect(page.locator("#tname")).toHaveValue("fix-tests");
   expect(readFileSync(join(home, "prompt-5.txt"), "utf8")).not.toContain(dropped);
   await page.locator("#next").click();
@@ -186,26 +186,26 @@ test("a session hatches into an installed taskling", async ({ page }) => {
   // Step 5: who it is, then everything it will do; hatching installs.
   await expect(page.locator(".stepper li[aria-current=step]")).toContainText("Review");
   await expect(page.locator(".review-head h2")).toHaveText("fix-tests");
-  await expect(page.getByText("What it will do")).toBeVisible();
+  await expect(page.locator(".pbody ol.steps li").first()).toBeVisible();
   // Its permissions come first, as a run would get them.
-  await expect(page.locator("#permissions")).toContainText("Pre-approved");
+  await expect(page.locator("#permissions")).toContainText("Its own worktree");
   // It went to x.com in the user's Chrome: its runs get the browser there.
-  await expect(page.locator("#permissions")).toContainText("Your Chrome, signed in as you, on x.com");
-  await expect(page.locator("#browser-note")).toContainText("runs only when you start it");
+  await expect(page.locator("#permissions")).toContainText("Your Chrome, signed in as you. Opens x.com without asking");
+  await expect(page.locator("#attended")).toContainText("reads from your connectors and uses your browser");
   // It ran a script there without asking, so its runs may too, unless the
   // user says otherwise; the permissions follow the choice.
   const choice = page.locator("#browser-actions");
-  await expect(choice).toContainText("Your session clicked, typed or ran scripts on these sites");
+  await expect(choice).toContainText("Your session clicked, typed or ran scripts");
   await expect(choice.getByRole("radio", { name: /Allow clicks/ })).toBeChecked();
-  await expect(page.locator("#permissions")).toContainText("Clicks, typing and scripts there don't ask.");
+  await expect(page.locator("#permissions")).toContainText("Reading, clicking, typing and running scripts don't ask.");
   await choice.getByRole("radio", { name: /Ask before/ }).check();
   await expect(page.locator("#permissions")).toContainText("Clicks, typing and scripts ask each time.");
   await page.locator("#browser-actions").getByRole("radio", { name: /Allow clicks/ }).check();
   // Its runs read the calendar as the session did; the draft still asks.
-  await expect(page.locator("#permissions")).toContainText("Reads from Google Calendar (list events)");
-  await expect(page.locator("#connectors-note")).toContainText("also used Gmail (create draft). Its runs ask you each time");
+  await expect(page.locator("#permissions")).toContainText("Reads Google Calendar (list events) as you");
+  await expect(page.locator("#connectors-note")).toContainText("also used Gmail (create draft). Runs ask each time");
   // What pass 3 changed against the reviewed recipe is spelled out.
-  await expect(page.locator(".changes summary")).toContainText("Your answers changed");
+  await expect(page.locator(".changes summary")).toContainText("since you reviewed the recipe");
   await expect(page.locator(".changes li").first()).toBeHidden();
   await page.locator(".changes summary").click();
   await expect(page.locator(".changes li").first()).toContainText("Step:");
@@ -217,7 +217,7 @@ test("a session hatches into an installed taskling", async ({ page }) => {
   await expect(page.locator(".born h2")).toHaveText("fix-tests", { timeout: 10_000 });
   // The recorded passes: 0.081 + 0.102 + 0.090, the last two paid for
   // again after going back.
-  await expect(page.locator("#hatch-cost")).toContainText("$0.46 to hatch");
+  await expect(page.locator("#hatch-cost")).toContainText("$0.46 at API prices");
 
   // Pass 2 saw the edited recipe, and the skill is installed with its look.
   expect(readFileSync(join(home, "prompt-3.txt"), "utf8")).not.toContain(dropped);
@@ -227,7 +227,7 @@ test("a session hatches into an installed taskling", async ({ page }) => {
 
   // Test run: the new taskling's Run form, on the session's own folder.
   await page.locator("#test-run").click();
-  await expect(page.locator(".dhead h1")).toHaveText("fix-tests");
+  await expect(page.locator(".dhead h1")).toHaveText("Run fix-tests");
   await expect(page.locator("#run-repo")).toHaveValue(/.+/);
   await page.getByRole("button", { name: "Cancel" }).click();
   await expect(page.locator("#run")).toBeVisible();
@@ -271,7 +271,7 @@ test("an ended session can still be hatched, cancelled, resumed and started over
   // Start over asks first (Keep it changes nothing), then throws the attempt
   // away and begins again at Describe…
   await page.locator("#start-over").click();
-  await page.getByRole("button", { name: "Keep it" }).click();
+  await page.getByRole("button", { name: "Cancel" }).click();
   await expect(page.locator(".stepper li[aria-current=step]")).toContainText("Recipe");
   await page.locator("#start-over").click();
   await page.locator("#confirm-start-over").click();
@@ -304,7 +304,7 @@ test("the library shows, edits, restyles and removes a taskling", async ({ page,
   await page.getByRole("button", { name: "Edit" }).click();
   await page.getByRole("textbox", { name: "step 1", exact: true }).fill("Run the tests first and read the failures");
   // How approved work is published follows the user's own workflow.
-  await page.getByRole("radio", { name: /Straight onto the branch/ }).check();
+  await page.getByRole("radio", { name: /Push to the starting branch/ }).check();
   // A long step wraps: all of it is in view.
   const long = page.getByRole("textbox", { name: "step 2", exact: true });
   expect(await long.evaluate((e) => e.scrollHeight - e.clientHeight)).toBeLessThanOrEqual(0);
@@ -314,10 +314,10 @@ test("the library shows, edits, restyles and removes a taskling", async ({ page,
   await page.locator("#edit-model").selectOption("haiku");
   await page.locator("#save").click();
   await expect(page.getByText("Version 2")).toBeVisible();
-  await expect(page.locator(".facts")).toContainText("Haiku");
+  await expect(page.locator(".detail section", { hasText: "Model" })).toContainText("Haiku");
   // The skill it wrote is a click away, and stays open over an update.
   const skill = page.locator("#exports pre.code");
-  await expect(page.locator("#exports summary")).toContainText("Up to date");
+  await expect(page.locator("#exports summary")).toHaveText("Skill files");
   await expect(skill).toBeHidden();
   await page.locator("#exports summary").click();
   await expect(skill).toContainText("name: \"fix-tests\"");
@@ -328,8 +328,9 @@ test("the library shows, edits, restyles and removes a taskling", async ({ page,
   await expect(page.locator(".detail")).toContainText("Run the tests first and read the failures");
   // History: v2 changed the steps and publishing; rolling back to v1 makes v3.
   await expect(page.locator("#history tbody tr").first()).toContainText("Steps, publishing, model");
+  await page.locator("#history summary").click();
   await page.locator('[data-rollback="1"]').click();
-  await expect(page.getByRole("alertdialog")).toContainText("It changes the steps, publishing and model, and is saved as version 3.");
+  await expect(page.getByRole("alertdialog")).toContainText("This changes the steps, publishing and model and saves version 3.");
   await page.locator("#confirm-rollback").click();
   await expect(page.getByText("Version 3")).toBeVisible();
   await expect(page.locator(".detail")).not.toContainText("Run the tests first and read the failures");
@@ -338,14 +339,14 @@ test("the library shows, edits, restyles and removes a taskling", async ({ page,
   await page.locator("#confirm-rollback").click();
   await expect(page.getByText("Version 4")).toBeVisible();
   await expect(page.locator(".detail")).toContainText("Run the tests first and read the failures");
-  await expect(page.locator(".facts")).toContainText("Onto its starting branch");
+  await expect(page.locator("#may summary")).toContainText("Push to the starting branch");
   expect(readFileSync(join(home, "tasklings/fix-tests/taskling.toml"), "utf8")).toContain('publish = "branch"');
   expect(readFileSync(join(home, "tasklings/fix-tests/taskling.toml"), "utf8")).toContain('model = "haiku"');
   expect(readFileSync(join(home, ".claude/skills/fix-tests/SKILL.md"), "utf8")).toContain("Run the tests first");
 
   // Its browser: hatched with x.com, so it runs only when started. A site
   // typed as an address is kept as a site, and actions can be allowed.
-  await expect(page.locator("#connectors-attended")).toContainText("can't run on its own yet");
+  await expect(page.locator("#attended")).toContainText("because it reads from your connectors and uses your browser.");
   await expect(page.locator("#automate")).toHaveCount(0);
   await page.getByRole("button", { name: "Edit" }).click();
   await expect(page.getByRole("textbox", { name: "site 1", exact: true })).toHaveValue("x.com");
@@ -357,23 +358,33 @@ test("the library shows, edits, restyles and removes a taskling", async ({ page,
   await page.locator("#save").click();
   await expect(page.getByText("Version 5")).toBeVisible();
   await expect(page.locator("#permissions")).not.toContainText("Google Calendar");
-  await expect(page.locator("#browser-attended")).toContainText("can't run on its own yet");
-  await expect(page.locator("#permissions")).toContainText("on x.com, news.ycombinator.com");
-  await expect(page.locator("#permissions")).toContainText("Clicks, typing and scripts there don't ask.");
+  await expect(page.locator("#attended")).toContainText("because it uses your browser.");
+  await expect(page.locator("#permissions")).toContainText("Opens x.com, news.ycombinator.com without asking");
+  await expect(page.locator("#permissions")).toContainText("Reading, clicking, typing and running scripts don't ask.");
   expect(readFileSync(join(home, "tasklings/fix-tests/taskling.toml"), "utf8")).toMatch(/\[tools\.browser\]\nsites = \[\s*"x\.com",\s*"news\.ycombinator\.com",\s*\]\nactions = "allow"/);
 
-  // Change look: the mascot only, same version.
-  await page.getByRole("button", { name: "Change look" }).click();
+  // The menu closes on Escape and on a click elsewhere.
+  await page.locator("#more summary").click();
+  await expect(page.locator("#change-look")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.locator("#change-look")).toBeHidden();
+  await page.locator("#more summary").click();
+  await page.locator(".dhead h1").click();
+  await expect(page.locator("#change-look")).toBeHidden();
+  // Change mascot: same version.
+  await page.locator("#more summary").click();
+  await page.locator("#change-look").click();
   await page.getByRole("button", { name: "Frog" }).click();
   await page.locator("#save-look").click();
-  await expect(page.getByRole("button", { name: "Change look" })).toBeVisible();
+  await expect(page.locator("#more")).toBeVisible();
   await expect.poll(() => readFileSync(join(home, "tasklings/fix-tests/taskling.toml"), "utf8")).toContain('species = "frog"');
   await expect(page.getByText("Version 5")).toBeVisible();
 
-  // Pause: Run is refused until Resume.
+  // Pause: Resume takes Run's place.
+  await page.locator("#more summary").click();
   await page.locator("#pause").click();
   await expect(page.locator(".dhead h1")).toContainText("Paused");
-  await expect(page.locator("#run")).toBeDisabled();
+  await expect(page.locator("#run")).toHaveCount(0);
   await page.locator("#pause").click();
   await expect(page.locator("#run")).toBeEnabled();
 
@@ -382,7 +393,8 @@ test("the library shows, edits, restyles and removes a taskling", async ({ page,
   await other.goto(`http://127.0.0.1:${port}/#t=${token}`);
   await other.locator('.session.taskling[data-name="fix-tests"]').click();
   await expect(other.locator(".dhead h1")).toHaveText("fix-tests");
-  await page.getByRole("button", { name: "Remove", exact: true }).click();
+  await page.locator("#more summary").click();
+  await page.locator("#remove").click();
   await page.locator("#confirm-remove").click();
   await expect(row).toHaveCount(0);
   expect(existsSync(join(home, ".claude/skills/fix-tests"))).toBe(false);
@@ -407,8 +419,8 @@ test("a session with several hatches under way asks which to go on with", async 
   const choice = page.locator("#hatch-choice");
   await expect(choice).toContainText("2 unfinished hatches from this session");
   await expect(choice.locator("li")).toHaveCount(2);
-  await expect(choice).toContainText("Turn 1 · The first job");
-  await expect(choice).toContainText("Turn 2 · The second job");
+  await expect(choice).toContainText("The first job");
+  await expect(choice).toContainText("The second job");
   // The one picked is the one resumed.
   await choice.locator(`[data-attempt="${first}"]`).click();
   await expect(page.locator(".stepper")).toBeVisible();

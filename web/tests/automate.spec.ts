@@ -36,13 +36,12 @@ test("a taskling with 3 clean runs can be put on a schedule and taken off it", a
   const { port, token } = JSON.parse(readFileSync(join(home, "daemon.json"), "utf8"));
   await page.goto(`http://127.0.0.1:${port}/#t=${token}`);
   await page.locator('.session.taskling[data-name="greenlight"]').click();
-  await expect(page.locator("#automation")).toContainText("0 of 3 recommended clean runs");
+  await expect(page.locator("#automation")).toContainText("Runs when you start it.");
   // What its runs may do, exactly: `git:*` is dropped (it would approve a push).
-  const permissions = page.locator("section #permissions");
+  const permissions = page.locator("#permissions");
   await expect(permissions).toContainText("Bash(git commit:*)");
   await expect(permissions).not.toContainText("Bash(git:*)");
-  // In default mode Claude Code asks, which a run on its own can't answer.
-  await expect(permissions.locator("#mode-warning")).toHaveText("A run on its own would stop and wait; auto mode avoids that.");
+  await expect(permissions).toContainText("Asks first");
   // A repository with a main branch to run in.
   const repo = join(home, "repo");
   mkdirSync(repo);
@@ -57,7 +56,13 @@ test("a taskling with 3 clean runs can be put on a schedule and taken off it", a
   await expect(page.locator(".pfoot #anyway-warning")).toContainText("0 of 3 recommended clean runs");
   await expect(page.locator("#save-automation")).toHaveText("Save schedule");
   // Scheduling shows the same permissions, with what a run on its own refuses.
-  await expect(page.locator(".fld #permissions")).toContainText("Pre-approved");
+  // What it may do with nobody there: refused, not asked.
+  await expect(page.locator("#permissions")).toContainText("Pre-approved");
+  await expect(page.locator("#permissions")).toContainText("Refuses");
+  await expect(page.locator("#permissions")).not.toContainText("Asks first");
+  await expect(page.locator("#mode-warning")).toHaveText("An unattended run stops if Claude Code has to ask.");
+  // A form has the page to itself.
+  await expect(page.locator("#run, #more")).toHaveCount(0);
   await page.locator("#plan-repo").fill(repo);
   await page.locator("#plan-base").fill("main");
   // Claude Code would ask whether to trust a repository it hasn't been told to.
@@ -65,14 +70,14 @@ test("a taskling with 3 clean runs can be put on a schedule and taken off it", a
   await expect(page.getByText("run it there by hand once and answer yes")).toBeVisible();
   writeFileSync(join(home, ".claude/.claude.json"), JSON.stringify({ projects: { [realpathSync(repo)]: { hasTrustDialogAccepted: true } } }));
   await page.locator("#save-automation").click();
-  await expect(page.locator("#armed-anyway")).toHaveText("Armed anyway, with 0 of 3 clean runs.");
+  await expect(page.locator("#armed-anyway")).toHaveText("Automated with fewer than 3 clean runs (0 so far).");
   expect(readFileSync(join(home, "tasklings/greenlight/automation.toml"), "utf8")).toContain("forced = true");
   // Changing it asks again: the form warns again.
   await page.locator("#automation").getByRole("button", { name: "Change…" }).click();
   await expect(page.locator("#anyway-warning")).toBeVisible();
   await page.getByRole("button", { name: "Cancel" }).click();
   await page.locator("#unautomate").click();
-  await expect(page.locator("#automation")).toContainText("0 of 3 recommended clean runs");
+  await expect(page.locator("#automation")).toContainText("Runs when you start it.");
   await expect(page.locator("#automate")).toHaveText("Automate…");
 
   // Three clean runs on record (as the ledger keeps removed runs).
@@ -92,14 +97,13 @@ test("a taskling with 3 clean runs can be put on a schedule and taken off it", a
   await page.locator('[data-day="mon"]').uncheck();
   await page.locator("#save-automation").click();
   await expect(page.locator("#automation")).toContainText("Runs Tue, Wed, Thu, Fri at 09:00");
-  await expect(page.locator(".facts")).toContainText("On a schedule");
   // Paused, it says so everywhere, and nothing is "next".
+  await page.locator("#more summary").click();
   await page.locator("#pause").click();
-  await expect(page.locator(".facts")).toContainText("Paused");
+  await expect(page.locator(".dhead h1")).toContainText("Paused");
   await expect(page.locator("#automation-paused")).toBeVisible();
   await expect(page.locator("#automation")).not.toContainText("Next:");
   await page.locator("#pause").click();
-  await expect(page.locator(".facts")).toContainText("On a schedule");
   expect(readFileSync(join(home, "tasklings/greenlight/automation.toml"), "utf8")).toContain('days = [\n    "tue"');
 
   // A start that needs the user to fix something waits for them like an
@@ -112,20 +116,19 @@ test("a taskling with 3 clean runs can be put on a schedule and taken off it", a
   );
   tasklings("rpc", "taskling.pause", JSON.stringify({ name: "greenlight", paused: true }));
   tasklings("rpc", "taskling.pause", JSON.stringify({ name: "greenlight", paused: false }));
-  await expect(page.locator("#next-waiting")).toHaveText("1 waiting for you");
+  await expect(page.locator("#next-waiting")).toHaveText("1 waiting");
   const row = page.locator('.session.taskling[data-name="greenlight"]');
-  await expect(row.getByRole("img", { name: "Couldn't start on its own" })).toBeVisible();
+  await expect(row.getByRole("img", { name: "Couldn't start" })).toBeVisible();
   await page.locator("#next-waiting").click();
   await expect(page.locator("#automation")).toContainText("Claude Code would ask whether to trust it");
   await expect(page.locator("#next-waiting")).toHaveCount(0);
-  await expect(row.getByRole("img", { name: "Couldn't start on its own" })).toHaveCount(0);
+  await expect(row.getByRole("img", { name: "Couldn't start" })).toHaveCount(0);
 
   // Or on CI failures instead.
   await page.locator("#automation").getByRole("button", { name: "Change…" }).click();
   await page.locator('[data-on="ci"]').check();
   await page.locator("#save-automation").click();
   await expect(page.locator("#automation")).toContainText("Runs when a required check fails on one of your pull requests");
-  await expect(page.locator(".facts")).toContainText("When CI fails on your pull requests");
 
   // Armed at the gate: nothing says "anyway".
   await expect(page.locator("#armed-anyway")).toHaveCount(0);
@@ -142,9 +145,8 @@ test("a taskling with 3 clean runs can be put on a schedule and taken off it", a
   await page.locator("#save-automation").click();
   await expect(page.locator("#automation")).toContainText("Runs once,");
   await expect(page.locator("#automation-note")).toContainText("Only the payments package this time.");
-  await expect(page.locator(".facts")).toContainText("Once:");
   expect(readFileSync(join(home, "tasklings/greenlight/automation.toml"), "utf8")).toContain('note = "Only the payments package this time."');
   await page.locator("#unautomate").click();
-  await expect(page.locator("#automation")).toContainText("3 clean runs.");
+  await expect(page.locator("#automation")).toContainText("Runs when you start it.");
   await expect(page.locator("#automate")).toHaveText("Automate…");
 });

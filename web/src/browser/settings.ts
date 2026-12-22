@@ -95,8 +95,7 @@ export class SettingsSheet {
             Object.assign(h("input", { type: "checkbox", id: "show-mascots", disabled: !s, onchange: (e) => this.change({ mascots: (e.target as HTMLInputElement).checked }) }), {
               checked: s?.mascots ?? true,
             }),
-            h("span", {}, "Show mascots"),
-            h("span", { class: "c3" }, "(off: a coloured dot)"),
+            h("span", {}, "Show"),
           ),
         ),
         h(

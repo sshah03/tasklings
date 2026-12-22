@@ -5,10 +5,8 @@
 import { defaultLook, safeLook } from "../common/mascot.js";
 import type { Methods } from "../common/protocol.js";
 import { h } from "./elements.js";
-import type { Child } from "./elements.js";
 import { mascot } from "./look.js";
-import { inline } from "./prose.js";
-import { diffBlock, field, inputHint, modelName, permissionsTable, SECTION } from "./taskling.js";
+import { bullets, capital, diffBlock, field, ghWrites, permissionsTable, recipeBody, SECTION } from "./taskling.js";
 
 type Got = Methods["share.get"]["result"];
 
@@ -20,9 +18,6 @@ export function folderName(path: string): string {
 export function sharedView(got: Got, state: { adding: boolean; error: string | null }, act: { add(): void; cancel(): void }): HTMLElement {
   const t = got.taskling;
   const update = got.current;
-  const section = (title: string, ...children: Child[]) => h("section", {}, h("h2", {}, title), ...children);
-  const list = (items: string[]) => h("ul", { class: "plain" }, ...items.map((text) => h("li", {}, h("span", {}, ...inline(text)))));
-  const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
   return h(
     "div",
     { class: "detail", id: "shared" },
@@ -35,32 +30,32 @@ export function sharedView(got: Got, state: { adding: boolean; error: string | n
         {},
         h("h1", {}, t.name),
         h("p", {}, t.description),
-        h("p", { class: "c2" }, "Shared in ", h("span", { class: "mono" }, got.repo), " by someone who can change that repository. Its runs work as you, so read it before you add it."),
-        h(
-          "div",
-          { class: "acts" },
-          h("button", { class: "btn primary", type: "button", id: "shared-add", disabled: state.adding, onclick: act.add }, update ? "Update mine" : "Add to my tasklings"),
-          h("button", { class: "btn", type: "button", onclick: act.cancel }, "Not now"),
-        ),
-        update?.edited ? h("p", { class: "note warn", id: "shared-edited" }, "You've changed your copy too. Updating replaces your changes; they stay in its History.") : null,
-        state.error ? h("p", { class: "note bad", role: "alert" }, state.error) : null,
+        h("p", { class: "note" }, "From ", h("span", { class: "mono" }, got.repo), ". Anyone who can push there can change it."),
       ),
     ),
+    update?.edited ? h("p", { class: "flat warn", id: "shared-edited" }, "Your copy has edits of its own. Updating replaces them, and your version stays in History.") : null,
     update
-      ? h("section", { id: "shared-changes" }, h("h2", {}, "What changes"), ...got.changes.flatMap((s) => [h("p", { class: "flat c2" }, capital(SECTION[s])), diffBlock(field(update.taskling, s), field(t, s))]))
+      ? h("section", { id: "shared-changes" }, h("h2", {}, "Changes"), ...got.changes.flatMap((s) => [h("p", { class: "flat c2" }, capital(SECTION[s])), diffBlock(field(update.taskling, s), field(t, s))]))
       : null,
-    section("Steps", h("ol", { class: "steps" }, ...t.steps.map((step) => h("li", {}, h("span", {}, ...inline(step)))))),
-    section("Done when", h("p", { class: "flat" }, ...inline(t.done_when))),
-    t.rules?.length ? section("Rules", list(t.rules.map((r) => r.text))) : null,
-    t.inputs?.length ? section("Inputs", h("ul", { class: "plain" }, ...t.inputs.map((i) => h("li", {}, h("span", { class: "mono" }, `{${i.name}}`), h("span", { class: "c3" }, ` ${inputHint(i)}`))))) : null,
-    got.gh_writes.length ? h("p", { class: "flat warn" }, ...inline(`A run can only read with gh, so it would stop at ${got.gh_writes.map((c) => `\`${c}\``).join(", ")}.`)) : null,
-    section(
-      "Permissions",
+    h(
+      "section",
+      {},
+      h("h2", {}, "Permissions"),
       permissionsTable(t, got.allowed, got.mode),
-      // The skill itself, in the user's own sessions, pre-approves these too.
-      t.tools.allow.length ? h("p", { class: "flat c2" }, `What's pre-approved also applies when you use /${t.name} in Claude Code.`) : null,
+      // The skill itself, in the user's own sessions, pre-approves tools too.
+      t.tools.allow.length ? h("p", { class: "flat c2 under" }, `The skill it installs, /${t.name}, also pre-approves tools when you use it in Claude Code yourself.`) : null,
     ),
-    t.model ? section("Model", h("p", { class: "flat" }, modelName(t.model))) : null,
-    t.assumed?.length ? section("Assumed, not asked", h("ul", { class: "assume" }, ...t.assumed.map((a) => h("li", {}, ...inline(a))))) : null,
+    ghWrites(got.gh_writes, ""),
+    ...recipeBody(t),
+    t.assumed?.length ? h("section", {}, h("h2", {}, "Assumptions"), bullets(t.assumed)) : null,
+    state.error ? h("p", { class: "note bad", role: "alert" }, state.error) : null,
+    // After everything it says and may do.
+    h(
+      "div",
+      { class: "pfoot" },
+      h("span", { class: "grow" }),
+      h("button", { class: "btn", type: "button", onclick: act.cancel }, "Cancel"),
+      h("button", { class: "btn primary", type: "button", id: "shared-add", disabled: state.adding, onclick: act.add }, update ? "Update" : "Add"),
+    ),
   );
 }

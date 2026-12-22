@@ -107,7 +107,7 @@ test("a terminal closes from its row, and an ended one comes off the list", asyn
   await row.hover();
   await row.getByRole("button", { name: "Close Tidy the list" }).click();
   await expect(page.getByRole("alertdialog", { name: "Close terminal" })).toContainText("Claude Code stops");
-  await page.getByRole("button", { name: "Keep" }).click();
+  await page.getByRole("button", { name: "Cancel" }).click();
   await expect(page.locator(`.session[data-id="${id}"]`)).not.toHaveClass(/ended/);
   await row.hover();
   await row.getByRole("button", { name: "Close Tidy the list" }).click();
@@ -164,7 +164,7 @@ exec cat
   const { port, token } = JSON.parse(readFileSync(join(home, "daemon.json"), "utf8"));
   await page.goto(`http://127.0.0.1:${port}/#t=${token}`);
   const waiting = page.locator(".session", { hasText: "Deploy it" });
-  await expect(waiting.locator(".dot.wait")).toHaveAttribute("aria-label", "Waiting for you · Bash");
+  await expect(waiting.locator(".dot.wait")).toHaveAttribute("aria-label", "Waiting for an answer: Bash");
 });
 
 test("without a token the page says how to open it", async ({ page }) => {
@@ -196,7 +196,7 @@ test("inside the desktop app, a terminal that starts waiting notifies once and b
   await expect(page.locator(".session .dot.wait")).toHaveCount(2);
   await expect.poll(async () => (await asked()).filter(([c]) => c === "notify")).toEqual([
     // Generic: a notification can show on the lock screen.
-    ["notify", { title: "Claude is waiting for you", body: "A terminal in Tasklings needs an answer." }],
+    ["notify", { title: "Claude Code needs an answer", body: "In a Tasklings terminal." }],
   ]);
   await expect.poll(async () => (await asked()).filter(([c]) => c === "attention").pop()?.[1]).toEqual({ count: 2 });
 });
@@ -257,7 +257,7 @@ test("inside the desktop app, a lost daemon is found again by the shell", async 
   await page.goto(`http://127.0.0.1:${port}/#t=${token}`);
   await expect(page.locator("nav h2").first()).toBeVisible();
   tasklings("stop");
-  await expect(page.locator("#notice")).toHaveText("Tasklings restarted. Reconnecting…");
+  await expect(page.locator("#notice")).toHaveText("Lost the connection. Reconnecting…");
   // The badge is set at load; then, losing the daemon, the page asks the shell.
   expect(await page.evaluate(() => (window as unknown as { asked: string[] }).asked)).toEqual(["attention", "reconnect"]);
 });

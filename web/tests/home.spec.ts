@@ -74,7 +74,7 @@ test("a fresh home says what's missing and opens a terminal", async ({ page }) =
   await expect(tools.locator("details.fine summary")).toContainText("other tools");
   // No terminal without claude: the button says why instead of failing.
   await expect(page.locator("#home-open")).toBeDisabled();
-  await expect(page.locator("#open-blocked")).toContainText("Install claude first");
+  await expect(tools).toContainText("Install Claude Code.");
 
   // Installed meanwhile: Check again finds it.
   writeFileSync(stub, '#!/bin/sh\n[ "$1" = --version ] && { echo "9.9.9 (Claude Code)"; exit 0; }\nexec cat\n');
@@ -102,8 +102,7 @@ test("with a library, Home lists it; ⌘K finds things; Settings sticks", async 
   await page.goto(`http://127.0.0.1:${port}/#t=${token}`);
   await page.locator("#go-home").click();
   const row = page.locator('tr[data-name="greenlight"]');
-  await expect(row).toContainText("No runs in 30 days");
-  await expect(row).toContainText("Never run");
+  await expect(row).toContainText("Never");
   // A row's Run opens the Run form.
   await row.hover();
   await row.getByRole("button", { name: "Run" }).click();
@@ -211,12 +210,12 @@ test("a Codex session can be hatched from Home, and says it runs on Claude Code"
   const { port, token } = JSON.parse(readFileSync(join(home, "daemon.json"), "utf8"));
   await page.goto(`http://127.0.0.1:${port}/#t=${token}`);
   await page.locator("#go-home").click();
-  await expect(page.locator("#outside h2")).toHaveText("Earlier sessions");
-  await expect(page.locator("#outside .lede")).toContainText("Ones you ran in Codex yourself, outside Tasklings.");
+  await expect(page.locator("#outside h2")).toHaveText("Other Codex sessions");
+  await expect(page.locator("#outside .lede")).toContainText("Run outside Tasklings.");
   const row = page.locator("#outside tr", { hasText: "/Users/me/project" });
   await row.locator(`[data-import="${id}"]`).click();
-  await expect(page.locator("#imported-note")).toContainText("From Codex's history (v0.166.0)");
-  await expect(page.locator("#imported-note")).toContainText("runs on Claude Code");
+  await expect(page.locator("#imported-note")).toContainText("Imported from Codex (v0.166.0)");
+  await expect(page.locator("#imported-note")).toContainText("will run on Claude Code");
   await expect(page.locator(".transcript .turn")).toHaveCount(2);
 });
 
@@ -231,7 +230,7 @@ test("a recipe that doesn't load offers Try again, and removing it asks first", 
   await expect(page.locator("#retry-load")).toBeVisible();
   await page.locator("#remove-broken").click();
   await expect(page.getByRole("alertdialog")).toContainText("run history");
-  await page.getByRole("button", { name: "Keep it" }).click();
+  await page.getByRole("button", { name: "Cancel" }).click();
   await expect(page.locator("#retry-load")).toBeVisible();
   await page.locator("#remove-broken").click();
   await page.locator("#confirm-remove-broken").click();
@@ -248,7 +247,7 @@ test("a recipe whose steps need a gh write says a run would stop there", async (
   const { port, token } = JSON.parse(readFileSync(join(home, "daemon.json"), "utf8"));
   await page.goto(`http://127.0.0.1:${port}/#t=${token}`);
   await page.locator('.session.taskling[data-name="pause-ci"]').click();
-  await expect(page.locator("#gh-writes")).toContainText("stop at gh workflow disable.");
+  await expect(page.locator("#gh-writes")).toContainText("stops at gh workflow disable.");
   // Reads (gh run list, gh run view) don't count.
   await expect(page.locator("#gh-writes")).not.toContainText("gh run");
 });

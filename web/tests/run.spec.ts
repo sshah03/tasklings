@@ -150,17 +150,17 @@ test("a run asks before publishing, and publishes what the user approves", async
   await bridge.call("initialize", { protocolVersion: "2025-11-25", capabilities: {}, clientInfo: { name: "test", version: "1" } });
   let answer = bridge.checkpoint("Fixed the flaky test.");
   const card = page.locator("#checkpoint");
-  await expect(card).toContainText("greenlight wants to publish");
+  await expect(card).toContainText("Ready to publish");
   // It asked to publish: approving or sending back decides, not Done.
   await expect(page.locator("#done-run")).toBeHidden();
   await expect(card).toContainText("Fixed the flaky test.");
   // Its own marker: an approval, not a prompt in a terminal.
   await expect(page.locator(".session .dot.approve")).toHaveAttribute("aria-label", "Waiting for your approval");
-  await expect(page.locator("#next-waiting")).toHaveText("1 waiting for you");
+  await expect(page.locator("#next-waiting")).toHaveText("1 waiting");
   // What would be published loads by itself: the commits, the stat, the patch.
   await expect(card.locator("ul.commits")).toContainText("Fix the flaky test");
   await expect(card.locator("pre.diff.stat")).toContainText("fix.txt");
-  await card.getByText("The changes").click();
+  await card.getByText("Diff", { exact: true }).click();
   await expect(card.locator("details pre.diff")).toContainText("+fixed");
   // Added lines are marked as added; git's own lines aren't.
   await expect(card.locator("details pre.diff .a").first()).toHaveText("+fixed\n");
@@ -208,7 +208,7 @@ test("a run asks before publishing, and publishes what the user approves", async
   await page.mouse.up();
   // The page learns the terminal is gone from the daemon's next look at tmux,
   // which a busy machine can hold up.
-  await expect(page.locator("#notice")).toContainText("has ended", { timeout: 15_000 });
+  await expect(page.locator("#notice")).toContainText("Ended.", { timeout: 15_000 });
   await expect(page.locator("#teach-offer li")).toHaveText(["Sent back: “add a regression test”"]);
   if (process.env.SHOTS) await page.screenshot({ path: join(process.env.SHOTS, "27-teach-offer.png") });
   await page.locator("#teach-run").click();
@@ -246,7 +246,7 @@ test("a run with nothing to publish is marked done once its agent finishes", asy
 
   // Asked once, against the run's own done-when.
   await page.locator("#done-run").click();
-  await expect(page.locator("#done-confirm")).toContainText(`Did it get to: “${run.done_when}”?`);
+  await expect(page.locator("#done-confirm")).toContainText(`Done when: “${run.done_when}”`);
   // Its agent never finished a turn: refused, and it keeps running.
   await page.locator("#done-yes").click();
   await expect(page.locator("#checkpoint.bad")).toContainText("hasn't finished its turn");
@@ -298,7 +298,7 @@ test("a run in a repository with no remote says where its commits are", async ({
   await page.locator("#done-run").click();
   await page.locator("#done-yes").click();
   await expect(page.locator("#notice")).toHaveText(
-    `This run's terminal has ended. ${run.repo} has no remote, so nothing was published: its commits stay on ${run.branch}, for you to merge.`,
+    `Ended. ${run.repo} has no remote, so nothing was published. The commits are on ${run.branch}.`,
   );
   await page.locator("#remove-run").click();
   await expect(page.locator(`.session[data-id="${run.session}"]`)).toHaveCount(0);
@@ -326,9 +326,9 @@ test("a run's row in the list stops and removes it", async ({ page }) => {
   tasklings("rpc", "taskling.remove", JSON.stringify({ name: "greenlight" }));
   await expect(page.locator('.session.taskling[data-name="greenlight"]')).toHaveCount(0);
   expect(await drawn()).toBe(before);
-  // Asked first, since it's running; Keep leaves it alone.
+  // Asked first, since it's running; Cancel leaves it alone.
   await row.getByRole("button", { name: "Stop and remove the greenlight run" }).click();
-  await page.getByRole("button", { name: "Keep" }).click();
+  await page.getByRole("button", { name: "Cancel" }).click();
   await row.getByRole("button", { name: "Stop and remove the greenlight run" }).click();
   await page.locator("#confirm-remove-run").click();
   await expect(page.locator("#status-msg")).toHaveText("Removed the greenlight run.");
@@ -382,7 +382,7 @@ test("a replay starts where the session did, and its page compares the two", asy
   git(run.worktree, "commit", "--quiet", "-m", "Fix the total");
   await page.locator("#stop-run").click();
   // Its ended screen says why nothing went out, and leads to the comparison.
-  await expect(page.locator("#notice")).toContainText("It was a replay, so nothing is published.");
+  await expect(page.locator("#notice")).toContainText("A replay publishes nothing.");
   await expect(page.locator("#notice")).not.toContainText("for you to merge");
   if (process.env.SHOTS) await page.screenshot({ path: join(process.env.SHOTS, "22-replay-ended.png") });
   await page.locator("#compare-run").click();

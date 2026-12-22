@@ -50,6 +50,7 @@ test("a taskling is shared, looked over, added and updated", async ({ page }) =>
   // Sharing shows the file first, and writes only on the second click.
   await open(page, alice);
   await page.locator('.session.taskling[data-name="greenlight"]').click();
+  await page.locator("#more summary").click();
   await page.locator("#share").click();
   await expect(page.locator("#share-write")).toBeDisabled();
   await page.locator("#share-repo").fill("/");
@@ -85,13 +86,13 @@ test("a taskling is shared, looked over, added and updated", async ({ page }) =>
   // In the narrowest windows its button is still in view.
   for (const width of [720, 861, 900]) {
     await page.setViewportSize({ width, height: 800 });
-    const box = (await row.getByRole("button", { name: "Look it over" }).boundingBox())!;
+    const box = (await row.getByRole("button", { name: "Review" }).boundingBox())!;
     const table = (await page.locator("#shared-list .tbl").boundingBox())!;
     expect(box.x + box.width).toBeLessThanOrEqual(table.x + table.width);
   }
   await page.setViewportSize({ width: 1280, height: 720 });
   if (process.env["SHOTS"]) await page.screenshot({ path: join(process.env["SHOTS"], "31-shared-home.png") });
-  await row.getByRole("button", { name: "Look it over" }).click();
+  await row.getByRole("button", { name: "Review" }).click();
   await expect(page.locator("#shared #permissions")).toContainText("Pre-approved");
   if (process.env["SHOTS"]) await page.screenshot({ path: join(process.env["SHOTS"], "32-look-over.png"), fullPage: true });
   expect(existsSync(join(bob, "tasklings/greenlight"))).toBe(false);
@@ -112,10 +113,14 @@ test("a taskling is shared, looked over, added and updated", async ({ page }) =>
   const p = rpc(alice, "share.preview", { name: "greenlight", repo });
   rpc(alice, "share.write", { name: "greenlight", repo, text: p.text, replaces: p.replaces });
   await page.locator("#crumb-home").click();
-  await row.getByRole("button", { name: "See update" }).click();
+  await row.getByRole("button", { name: "Review update" }).click();
   await expect(page.locator("#shared-edited")).toBeVisible();
+  // The button comes after everything it agrees to.
+  const under = (await page.locator("#shared-add").boundingBox())!.y;
+  expect(under).toBeGreaterThan((await page.locator("#shared-changes").boundingBox())!.y);
+  expect(under).toBeGreaterThan((await page.locator("#shared #permissions").boundingBox())!.y);
   // What it may newly do in their browser shows as plainly as its steps.
-  await expect(page.locator("#shared-changes .a")).toHaveText(["+ Say what changed.", "+ your browser on example.com", "+ clicks, typing and scripts in your browser without asking"]);
+  await expect(page.locator("#shared-changes .a")).toHaveText(["+ Say what changed.", "+ Chrome on example.com", "+ clicks, typing and scripts in Chrome without asking"]);
   await expect(page.locator("#shared-changes .d")).toHaveText("- Mine.");
   if (process.env["SHOTS"]) await page.screenshot({ path: join(process.env["SHOTS"], "33-update.png") });
   await page.locator("#shared-add").click();

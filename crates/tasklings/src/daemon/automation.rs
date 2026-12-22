@@ -95,7 +95,7 @@ struct Wanted {
     #[serde(default)]
     note: String,
     /// The user chose to arm it before it has `CLEAN_NEEDED` clean runs
-    /// ("Run it on its own anyway"). Never inferred: absent is
+    /// Never inferred: absent is
     /// false, and the page sends it only from a form that warned, beside
     /// its button, that it's below the gate.
     #[serde(default)]
@@ -250,7 +250,7 @@ pub fn read(state: &State, name: &str) -> Result<Option<Automation>, ErrorKind> 
     };
     toml::from_str(&text).map(Some).map_err(|e| {
         failed(format!(
-            "{} doesn't parse ({}); stop it running on its own, or fix the file",
+            "{} doesn't parse ({}); turn off its automation, or fix the file",
             path.display(),
             e.message()
         ))
@@ -290,7 +290,7 @@ fn armed_fires(state: &State, name: &str) -> Result<Vec<Fire>, ErrorKind> {
     let fires = fires(state, name)?;
     if !fires.iter().any(|f| f.outcome == FireOutcome::Armed) {
         return Err(failed(format!(
-            "{} is missing or emptied; stop it running on its own and set it again",
+            "{} is missing or emptied; turn off its automation and set it up again",
             store::fires_path(&state.base, name).display()
         )));
     }
@@ -324,7 +324,7 @@ fn ledger_lines(path: &Path, kind: &str) -> Result<Vec<String>, ErrorKind> {
     let mut lines = text.lines().filter(|l| !l.trim().is_empty());
     if lines.next() != Some(store::ledger_header(kind).as_str()) {
         return Err(failed(format!(
-            "{} has lost its first line; nothing starts on its own until it's restored",
+            "{} has lost its first line; nothing starts until it's restored",
             path.display()
         )));
     }
@@ -457,7 +457,7 @@ fn preflight(
     }
     if let Some(input) = open_input(current, &wanted.when, &wanted.inputs) {
         return Err(invalid(format!(
-            "{input} is different each time; give it a value to run {name} on its own"
+            "{input} is different each time; give it a value to automate {name}"
         )));
     }
     Ok(())
@@ -518,14 +518,14 @@ pub fn set(state: &mut State, name: &str, wanted: Value) -> Result<Value, ErrorK
     }
     if wanted.version != current.version || wanted.digest != spec::digest(&current) {
         return Err(invalid(format!(
-            "{name} changed since you opened it (it's version {} now); look at it again before running it on its own",
+            "{name} changed since you opened it (it's version {} now); look at it again before automating it",
             current.version
         )));
     }
     let clean = clean_runs(state, name)?;
     if clean < CLEAN_NEEDED && !wanted.force {
         return Err(invalid(format!(
-            "{name} has {clean} clean runs; it runs on its own after {CLEAN_NEEDED}, unless you arm it anyway"
+            "{name} has {clean} of {CLEAN_NEEDED} recommended clean runs; set `force` to automate it anyway"
         )));
     }
     let forced = wanted.force && clean < CLEAN_NEEDED;
@@ -599,7 +599,9 @@ pub fn set(state: &mut State, name: &str, wanted: Value) -> Result<Value, ErrorK
             None,
             FireOutcome::Armed,
             None,
-            forced.then(|| format!("armed anyway, with {clean} of {CLEAN_NEEDED} clean runs")),
+            forced.then(|| {
+                format!("automated with {clean} of {CLEAN_NEEDED} recommended clean runs")
+            }),
         ),
     )?;
     let text = toml::to_string_pretty(&automation).expect("automation serializes");
@@ -711,7 +713,7 @@ pub fn status(state: &State, name: &str) -> Value {
         }
         (Some(_), Ok(f)) if !f.iter().any(|f| f.outcome == FireOutcome::Armed) => {
             out["error"] = json!(format!(
-                "{} is missing or emptied; stop it running on its own and set it again",
+                "{} is missing or emptied; turn off its automation and set it up again",
                 store::fires_path(&state.base, name).display()
             ));
             return out;
@@ -884,7 +886,7 @@ fn refused(
     let current = tasklings::load(state, name)?;
     if current != automation.recipe {
         return Ok(Some(Skip::yours(format!(
-            "the recipe changed since you agreed to run it on its own (version {}, now {}); confirm it to go on",
+            "the recipe changed after version {} was automated (it's version {} now); review it to go on",
             automation.version, current.version
         ))));
     }
@@ -892,7 +894,7 @@ fn refused(
     // existed is caught here.
     if let Some(input) = open_input(&current, &automation.when, &automation.inputs) {
         return Ok(Some(Skip::yours(format!(
-            "{input} is different each time; give it a value to run it on its own"
+            "{input} is different each time; give it a value to automate it"
         ))));
     }
     // Settings can change after arming; one that can't be read refuses.

@@ -1779,7 +1779,7 @@ pub(super) fn unattended_blocker(state: &State, root: &Path) -> anyhow::Result<O
     let settings = store::claude_user_settings_path(&state.home);
     if start_mode(state, &user_settings(&settings)?)?.as_deref() == Some("plan") {
         return Ok(Some(format!(
-            "your Claude Code starts in plan mode ({}), so a run on its own couldn't change anything",
+            "your Claude Code starts in plan mode ({}), so an unattended run couldn't change anything",
             settings.display()
         )));
     }

@@ -1,15 +1,15 @@
 // A taskling's page: its recipe, its versions, its runs and what it exports,
-// with Run (in its own worktree, in a new terminal), Edit (a direct spec
-// edit, a new version), Change look, Pause, Roll back and Remove (confirmed
-// inline, never with a browser dialog).
+// with Run (in its own worktree, in a new terminal) and Edit (a direct spec
+// edit, a new version) on it, and the rest in its More menu. What's rarely
+// read is folded; a form takes the page over. Nothing uses a browser dialog.
 
 import { defaultLook, drawn, safeLook } from "../common/mascot.js";
 import type { Look } from "../common/mascot.js";
-import type { Automation, Browser, ExportFile, Fire, SessionEntry, When, Loosening, Methods, Place, Publish, Section, Slot, StartedBy, Taskling, Unclean, Weekday } from "../common/protocol.js";
+import type { Automation, Browser, ExportFile, Fire, SessionEntry, Loosening, Methods, Place, Publish, Section, Slot, StartedBy, Taskling, Unclean, Weekday } from "../common/protocol.js";
 import type { Daemon } from "../rpc.js";
 import { h, paragraph, patchLines, svg } from "./elements.js";
 import type { Child } from "./elements.js";
-import { ago, dollars, lastRun, recentRuns, RESULT } from "./home.js";
+import { ago, dollars, resultText } from "./home.js";
 import { lookPicks, mascot } from "./look.js";
 import { inline } from "./prose.js";
 
@@ -17,11 +17,9 @@ type Got = Methods["taskling.get"]["result"];
 
 /** How each publish mode reads to the user. */
 const PUBLISH: Record<Publish, string> = {
-  pr: "A draft pull request from the run's own branch",
-  branch: "Straight onto the branch the run started from, with no pull request",
+  pr: "Draft pull request",
+  branch: "Push to the starting branch, no pull request",
 };
-/** The same, for the facts strip. */
-const PUBLISH_SHORT: Record<Publish, string> = { pr: "Draft pull request", branch: "Onto its starting branch" };
 
 /** The parts of a recipe that say what its runs may do (a taskling, or a hatch's final draft). */
 interface Grants {
@@ -32,22 +30,30 @@ interface Grants {
   tools?: { browser?: Browser; connectors?: string[] };
 }
 
-/** The sites a recipe's runs may use in the user's Chrome, as a sentence. */
+/** What a recipe's runs may do in the user's Chrome. Once clicks are allowed
+ * they're allowed on whatever page is open, so it doesn't say "there". */
 export function browserText(b: Browser): string {
-  const acts = b.actions === "allow" ? "Clicks, typing and scripts there don't ask." : "Clicks, typing and scripts ask each time.";
-  return `Your Chrome, signed in as you, on ${b.sites.join(", ")}. Reading pages there doesn't ask; going anywhere else asks. ${acts}`;
+  const acts = b.actions === "allow" ? "Reading, clicking, typing and running scripts don't ask." : "Reading doesn't ask. Clicks, typing and scripts ask each time.";
+  return `Your Chrome, signed in as you. Opens ${b.sites.join(", ")} without asking, and asks before any other site. ${acts}`;
+}
+
+/** A connector tool's connector and what it does: "Google Calendar", "list events". */
+function connectorTool(tool: string): [string, string] {
+  const [server = "", name = ""] = tool.replace(/^mcp__claude_ai_/, "").split("__");
+  return [server.replace(/_+/g, " "), name.replace(/([a-z0-9])([A-Z])/g, "$1 $2").replace(/[_-]+/g, " ").toLowerCase()];
 }
 
 /** Connector tools by connector, as people know them: "Google Calendar (list events), Gmail (search threads)". */
 export function connectorsText(tools: string[]): string {
   const by = new Map<string, string[]>();
-  for (const tool of tools) {
-    const [server = "", name = ""] = tool.replace(/^mcp__claude_ai_/, "").split("__");
-    const words = name.replace(/([a-z0-9])([A-Z])/g, "$1 $2").replace(/[_-]+/g, " ").toLowerCase();
-    const key = server.replace(/_+/g, " ");
-    by.set(key, [...(by.get(key) ?? []), words]);
-  }
+  for (const [server, words] of tools.map(connectorTool)) by.set(server, [...(by.get(server) ?? []), words]);
   return [...by].map(([server, names]) => `${server} (${names.join(", ")})`).join(", ");
+}
+
+/** Why a recipe's runs can't be automated yet, or null. */
+export function attended(sites: string[], reads: string[]): string | null {
+  const why = [reads.length ? "reads from your connectors" : "", sites.length ? "uses your browser" : ""].filter(Boolean);
+  return why.length ? `Can't be automated yet, because it ${why.join(" and ")}.` : null;
 }
 
 /** A site as recipes list it, from whatever was typed (`https://www.x.com/home` is `x.com`). */
@@ -67,59 +73,138 @@ function browserEdited(sites: string[], actions: Browser["actions"]): Browser | 
   return kept.length ? { sites: kept, actions } : undefined;
 }
 
-/** What a taskling's runs may do, in one table: on its page, at Hatch's last
- * step and when scheduling it. `allowed` is what a run pre-approves. */
-export function permissionsTable(t: Grants, allowed: string[], mode: string | null): HTMLElement {
-  const mono = (items: string[], none: string) => (items.length ? h("span", { class: "mono" }, items.join(", ")) : h("span", { class: "c3" }, none));
-  const asks = (t.checkpoints ?? []).flatMap((c) => c.before);
-  const row = (label: string, value: Child, title?: string) => h("tr", title ? { title } : {}, h("td", {}, label), h("td", {}, value));
+/** Commands only Tasklings performs, after the user approves (the guard's
+ * `PUBLISHING`): a run's agent is refused them, so they aren't asked about,
+ * and the Publishes row covers them. */
+const PUBLISHING = /^(git (push|subtree push|send-pack)|jj git push|gh pr (create|new|merge|close))\b/;
+
+/** What a taskling's runs may do, in one table: on its page, before it's
+ * hatched or added, and when automating it. `allowed` is what a run
+ * pre-approves; `unattended`, that nobody will be there to ask. A row with
+ * nothing to say is left out. */
+export function permissionsTable(t: Grants, allowed: string[], mode: string | null, unattended = false): HTMLElement {
+  const mono = (items: string[]) => h("span", { class: "mono" }, items.join(", "));
+  const asks = (t.checkpoints ?? []).flatMap((c) => c.before).filter((p) => !PUBLISHING.test(p));
+  // What the guard stops at in every run.
+  const always = `${t.tools?.connectors?.length ? "any other MCP tool, " : ""}Mac-wide installs, searches of private folders, and commands Tasklings can't check`;
+  const never = [...t.never.commands, ...t.never.paths];
+  const row = (label: string, ...value: Child[]) => h("tr", {}, h("td", {}, label), h("td", {}, ...value));
   return h(
     "table",
     { class: "kv", id: "permissions" },
     h(
       "tbody",
       {},
-      t.place === "folder"
-        ? row("Files", "A new folder of its own, inside the folder you pick. Editing, copying, moving, deleting or downloading files anywhere else asks you first. Other programs it runs, like its own scripts, aren't checked. It runs as you.")
-        : row("Files", "Its own worktree. It runs as you, so nothing else is walled off."),
-      row("Pre-approved", mono(allowed, "None")),
-      row("Checks first", asks.length ? h("span", {}, mono(asks, ""), h("span", { class: "c3" }, " · refused in a run on its own")) : mono([], "Nothing")),
-      row("Anything else", otherwise(mode)),
-      row("Never", mono([...t.never.commands, ...t.never.paths], "Nothing")),
-      t.place === "folder" ? null : row("Publishes", `${PUBLISH_SHORT[t.publish ?? "pr"]}, after you approve`),
-      t.tools?.browser?.sites.length
-        ? row("Browser", browserText(t.tools.browser))
-        : null,
+      row(
+        "Works in",
+        t.place === "folder"
+          ? `A new folder inside the one you pick. Changing files anywhere else ${unattended ? "is refused" : "asks first"}. Scripts and other programs it runs aren't checked, and have your access to files and the network.`
+          : "Its own worktree, with your access to files and the network. It isn't sandboxed.",
+      ),
+      allowed.length ? row("Pre-approved", mono(allowed)) : null,
+      row(unattended ? "Refuses" : "Asks first", ...(asks.length ? [mono(asks), `, ${always}`] : [capital(always)])),
+      never.length ? row("Never", mono(never)) : null,
+      row("Everything else", ...otherwise(mode, unattended)),
+      t.place === "folder" ? null : row("Publishes", t.publish === "branch" ? "A push to the starting branch, after you approve. No pull request." : "A draft pull request, after you approve."),
+      t.tools?.browser?.sites.length ? row("Browser", browserText(t.tools.browser)) : null,
       t.tools?.connectors?.length
-        ? row("Connectors", `Reads from ${connectorsText(t.tools.connectors)}, signed in as you, without asking. Sending or changing anything there asks each time.`)
+        ? row("Connectors", `Reads ${connectorsText(t.tools.connectors)} as you, without asking. Anything else there asks each time.`)
         : null,
-      row("Tools", t.tools?.browser?.sites.length ? "Code tools and web search. Other MCP tools ask first." : "Code tools and web search. Other MCP tools ask first; no browser."),
     ),
   );
 }
+
+/** The same in a few words, for the folded row. */
+function permissionsBrief(t: Taskling): string {
+  return [
+    t.place === "folder" ? "New folder each run" : PUBLISH[t.publish ?? "pr"].split(",")[0]!,
+    t.tools.browser?.sites.length ? "Chrome" : "",
+    ...new Set((t.tools.connectors ?? []).map((tool) => connectorTool(tool)[0])),
+  ]
+    .filter(Boolean)
+    .join(", ");
+}
+
 /** What happens to a call nothing above covers, by the Claude Code
- * permission mode runs start in, with a warning where a run on its own
- * would stop and wait, or couldn't work. */
-function otherwise(mode: string | null): Child {
-  const stops = (text: string) => h("span", { class: "warn", id: "mode-warning" }, text);
+ * permission mode runs start in, with a warning where an unattended run
+ * would stop, or none could work. */
+function otherwise(mode: string | null, unattended: boolean): Child[] {
+  const stops = (text: string) => h("span", { class: "warn own-line", id: "mode-warning" }, text);
   switch (mode) {
     case "auto":
-      return "Auto mode decides, without stopping to ask.";
+      return ["Claude Code's auto mode decides."];
     case "dontAsk":
-      return "Refused, because your Claude Code mode is dontAsk.";
+      return ["Refused, because your Claude Code mode is dontAsk."];
     case "plan":
-      return stops("Your Claude Code starts in plan mode. A run can't change files until you switch, and won't run on its own.");
+      return [stops("Claude Code starts in plan mode. A run can't change files until you switch, and can't run unattended.")];
     case null:
-      return "Your Claude Code permission mode decides.";
+      return ["Your Claude Code permission mode decides."];
     default:
-      return h("span", {}, "Claude Code asks you. ", stops("A run on its own would stop and wait; auto mode avoids that."));
+      return ["Claude Code asks you, unless your settings allow it.", unattended ? stops("An unattended run stops if Claude Code has to ask.") : null];
   }
 }
-const STARTS: Record<Taskling["trigger"]["kind"], string> = { manual: "When you run it", schedule: "On a schedule", event: "On an event" };
-const ENGINE: Record<Taskling["engine"], string> = { claude: "Claude Code", codex: "Codex", either: "Claude Code or Codex" };
+
+/** What a recipe says to do, drawn the same on its page, before it's
+ * hatched and before it's added. */
+export function recipeBody(t: { steps: string[]; rules?: { text: string }[]; done_when: string; inputs?: { name: string; default: string; from?: string }[]; model?: string }): HTMLElement[] {
+  const section = (title: string, ...children: Child[]) => h("section", {}, h("h2", {}, title), ...children);
+  return [
+    section("Steps", h("ol", { class: "steps" }, ...t.steps.map((step) => h("li", {}, h("span", {}, ...inline(step)))))),
+    t.rules?.length ? section("Rules", bullets(t.rules.map((r) => r.text))) : null,
+    section("Done when", h("p", { class: "flat" }, ...inline(t.done_when))),
+    t.inputs?.length
+      ? section("Inputs", h("table", { class: "kv" }, h("tbody", {}, ...t.inputs.map((i) => h("tr", {}, h("td", { class: "mono" }, `{${i.name}}`), h("td", {}, inputHint(i)))))))
+      : null,
+    t.model ? section("Model", h("p", { class: "flat" }, modelName(t.model))) : null,
+  ].filter((e): e is HTMLElement => e !== null);
+}
+
+/** Sentences from a recipe, one to a line. */
+export function bullets(items: string[]): HTMLElement {
+  return h("ul", { class: "bullets" }, ...items.map((text) => h("li", {}, ...inline(text))));
+}
+
+/** The gh commands a run would stop at, or null. */
+export function ghWrites(commands: string[] | null | undefined, after: string): HTMLElement | null {
+  if (!commands?.length) return null;
+  return h("p", { class: "flat warn", id: "gh-writes" }, ...inline(`Runs can't write with gh, so a run stops at ${commands.map((c) => `\`${c}\``).join(", ")}. ${after}`.trim()));
+}
+
+/** One row of a form: its label on the left, its controls on the right. */
+function formRow(label: string, id: string | null, ...children: Child[]): HTMLElement {
+  return h("div", { class: "frow" }, id ? h("label", { for: id }, label) : h("span", { class: "lab" }, label), h("div", {}, ...children));
+}
+
+/** A form's text box. */
+function box(id: string, value: string, placeholder: string, set: (v: string) => void, type = "text"): HTMLElement {
+  return Object.assign(h("input", { type, id, placeholder, spellcheck: "false", oninput: (e) => set((e.target as HTMLInputElement).value) }), { value });
+}
+
+/** An input's row: its default shows in the box; where an empty one comes
+ * from can be a sentence, so it goes under it. */
+function inputRow(input: { name: string; default: string; from?: string }, id: string, values: Record<string, string>): HTMLElement {
+  const under = !input.default && input.from ? inputHint(input) : null;
+  return formRow(input.name, id, box(id, values[input.name] ?? "", under ? "" : inputHint(input), (v) => (values[input.name] = v)), under ? h("p", { class: "c3 small" }, under) : null);
+}
+
+/** Whether clicks, typing and scripts ask, when editing and before hatching. */
+export function browserChoice(now: Browser["actions"], set: (value: Browser["actions"]) => void): HTMLElement {
+  const choices = [
+    ["ask", "Ask before clicks, typing and scripts"],
+    ["allow", "Allow clicks, typing and scripts without asking"],
+  ] as const;
+  return h(
+    "div",
+    { class: "opts", role: "radiogroup", "aria-label": "Clicks, typing and scripts" },
+    ...choices.map(([value, label]) =>
+      h("label", {}, Object.assign(h("input", { type: "radio", name: "browser-actions", value, onchange: () => set(value) }), { checked: now === value }), h("span", {}, label)),
+    ),
+  );
+}
+
 /** Models to pick from: Claude Code's aliases, each its latest. */
 const MODELS: [string, string][] = [["fable", "Fable"], ["opus", "Opus"], ["sonnet", "Sonnet"], ["haiku", "Haiku"]];
-export const modelName = (model?: string): string => (model ? (MODELS.find(([alias]) => alias === model)?.[1] ?? model) : "Your Claude Code default");
+export const modelName = (model?: string): string => (model ? (MODELS.find(([alias]) => alias === model)?.[1] ?? model) : "Claude Code default");
 /** A recipe's parts, as a history row names them. */
 export const SECTION: Record<Section, string> = {
   description: "description",
@@ -127,31 +212,28 @@ export const SECTION: Record<Section, string> = {
   done_when: "done when",
   inputs: "inputs",
   rules: "rules",
-  checkpoints: "checks",
+  checkpoints: "commands that ask first",
   never: "never",
   publish: "publishing",
-  tools: "pre-approved tools",
+  tools: "tool access",
   assumed: "assumptions",
   trigger: "trigger",
   engine: "agent",
   model: "model",
 };
-const sections = (list: Section[]) => {
-  const words = list.map((s) => SECTION[s]);
-  const text = words.join(", ");
-  return text ? text.charAt(0).toUpperCase() + text.slice(1) : "No change to the recipe";
-};
+export const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+const sections = (list: Section[]) => capital(list.map((s) => SECTION[s]).join(", ")) || "No changes";
 /** The same parts in a sentence: "the steps, rules and publishing". */
 const sectionsInProse = (list: Section[]) => {
   const words = list.map((s) => SECTION[s]);
   if (!words.length) return "the recipe";
   return `the ${words.length > 1 ? `${words.slice(0, -1).join(", ")} and ${words[words.length - 1]}` : words[0]}`;
 };
-/** When a taskling can run on its own: the choice, and its fine print. */
+/** When an automated taskling starts: the choice, and its fine print. */
 const PLAN_ON = [
-  ["once", "Once", "If Tasklings isn't open then, it runs when it's next open."],
-  ["schedule", "On a schedule", "A missed time runs once when Tasklings is next open."],
-  ["ci", "When CI fails", "On your pull requests, checked every 5 minutes. Runs once per commit, when your local branch is on it."],
+  ["once", "Once", "If Tasklings is closed then, it runs when Tasklings next opens."],
+  ["schedule", "On a schedule", "A missed time runs once when Tasklings next opens."],
+  ["ci", "When CI fails", "Checks your open pull requests every 5 minutes. Runs once per commit, if your local branch is on it."],
 ] as const;
 type PlanOn = (typeof PLAN_ON)[number][0];
 /** Runs its page lists before "Show …": this week's, for a daily one. */
@@ -177,11 +259,11 @@ const UNCLEAN: Record<Unclean, string> = {
   not_published: "Not published or marked done",
   stopped: "Stopped",
   sent_back: "Sent back",
-  typed: "You typed in it",
+  typed: "You typed in its terminal",
   interrupted: "Interrupted",
   declined: "You declined a tool",
   redirect: "Redirected",
-  refused: "Something was refused",
+  refused: "An action was refused",
 };
 
 const WEEK: [Weekday, string][] = [
@@ -193,7 +275,10 @@ const WEEK: [Weekday, string][] = [
   ["sat", "Sat"],
   ["sun", "Sun"],
 ];
-const FIRED: Record<string, string> = { claimed: "Starting", started: "Started", skipped: "Skipped", failed: "Couldn't start" };
+/** Starts that didn't happen, as its automation line says them (the ones
+ * that did are in Runs), and how many of the latest it lists. */
+const MISSED: Record<string, string> = { claimed: "may not have started", skipped: "skipped", failed: "couldn't start" };
+const MISSED_SHOWN = 3;
 
 /** "weekdays at 09:00", "Mon, Thu at 07:30". */
 function when(schedule: { at: string; days: Weekday[] }): string {
@@ -211,12 +296,6 @@ function when(schedule: { at: string; days: Weekday[] }): string {
 /** Sessions the Teach picker lists before "Show all": the recent ones are
  * the likely source. */
 const PICKER_SHOWN = 12;
-
-/** The facts strip's "Starts". */
-function whenText(w: When): string {
-  if ("once" in w) return `Once: ${onceText(w.once)}`;
-  return "schedule" in w ? `On a schedule: ${when(w.schedule)}` : "When CI fails on your pull requests";
-}
 
 /** Where a fire happened: its slot, or its pull request. */
 function fireWhere(f: Fire): string {
@@ -270,8 +349,8 @@ function stamp(d: Date): string {
 
 /** What a run does about an input nobody filled in. */
 export function inputHint(input: { default: string; from?: string }): string {
-  if (input.default) return `default: ${input.default}`;
-  return input.from ? `leave empty: the run uses ${input.from}` : "none: give one each time";
+  if (input.default) return input.default;
+  return input.from ? `If empty, the run uses ${input.from}` : "Required";
 }
 
 /** A part of a recipe as lines, to show what a change does to it. */
@@ -288,7 +367,7 @@ export function field(t: Taskling, section: Section): string[] {
     case "inputs":
       return (t.inputs ?? []).map((i) => `{${i.name}} default ${i.default}${i.from ? `, from ${i.from}` : ""}`);
     case "checkpoints":
-      return (t.checkpoints ?? []).map((c) => `before ${c.before.join(", ")} (shows the ${c.show})`);
+      return (t.checkpoints ?? []).map((c) => `${c.before.join(", ")} (shows the ${c.show})`);
     case "never":
       return [...t.never.commands.map((c) => `command: ${c}`), ...t.never.paths.map((p) => `path: ${p}`)];
     case "publish":
@@ -296,8 +375,8 @@ export function field(t: Taskling, section: Section): string[] {
     case "tools":
       return [
         ...t.tools.allow,
-        ...(t.tools.browser?.sites ?? []).map((site) => `your browser on ${site}`),
-        ...(t.tools.browser?.actions === "allow" ? ["clicks, typing and scripts in your browser without asking"] : []),
+        ...(t.tools.browser?.sites ?? []).map((site) => `Chrome on ${site}`),
+        ...(t.tools.browser?.actions === "allow" ? ["clicks, typing and scripts in Chrome without asking"] : []),
         ...(t.tools.connectors ?? []).map((tool) => `reads from ${connectorsText([tool])}`),
       ];
     case "assumed":
@@ -345,9 +424,20 @@ export function diffBlock(before: string[], after: string[]): HTMLElement {
 const ROOTS: Record<ExportFile["root"], string> = { claude: "Claude Code skill", agents: "Codex skill" };
 const ON_DISK: Record<ExportFile["on_disk"], string> = {
   same: "Up to date",
-  differs: "Changed on disk: the next save overwrites it",
+  differs: "Changed on disk. The next save overwrites it.",
   missing: "Not written yet",
   unreadable: "Can't be read",
+};
+/** What removing one deletes. */
+const REMOVES = "Deletes its recipe, versions, run history and the skill files Tasklings made. Your own skills are untouched.";
+/** The heading a form puts in place of the page's. */
+const TITLE: Record<Exclude<Mode, "view" | "remove">, (name: string, version: number) => string> = {
+  run: (n) => `Run ${n}`,
+  edit: (n) => `Edit ${n}`,
+  automate: (n, v) => `Automate ${n}, version ${v}`,
+  share: (n) => `Share ${n}`,
+  look: () => "Change mascot",
+  compare: () => "Compare the replay",
 };
 type Mode = "view" | "share" | "run" | "compare" | "edit" | "look" | "remove" | "automate";
 
@@ -392,7 +482,9 @@ export class TasklingPage {
   /** The Roll back being confirmed: to which version, from the one on
    * screen when it opened (if that changes, the confirm is dropped). */
   private rollbackTo: { to: number; seen: number } | null = null;
-  private exportsOpen = false;
+  /** The folded sections that are open, and the More menu, kept across the
+   * rebuild a live update makes. */
+  private opened = new Set<string>();
   private allRuns = false;
   private exportTab: ExportFile["root"] = "claude";
   /** The schedule form, kept across renders. */
@@ -405,16 +497,29 @@ export class TasklingPage {
     private actions: PageActions,
   ) {
     document.addEventListener("keydown", this.keys);
+    document.addEventListener("click", this.outside);
     void this.reload();
   }
 
   dispose(): void {
     this.dead = true;
     document.removeEventListener("keydown", this.keys);
+    document.removeEventListener("click", this.outside);
   }
+
+  /** A click anywhere else closes the More menu. */
+  private outside = (e: MouseEvent): void => {
+    const menu = this.root.querySelector<HTMLDetailsElement>("#more[open]");
+    if (menu && !menu.contains(e.target as Node)) menu.open = false;
+  };
 
   /** ⌘↵ runs it, as the Run button does. */
   private keys = (e: KeyboardEvent): void => {
+    const menu = this.root.querySelector<HTMLDetailsElement>("#more[open]");
+    if (e.key === "Escape" && menu) {
+      menu.open = false;
+      menu.querySelector("summary")?.focus();
+    }
     if (e.key === "Enter" && (MAC ? e.metaKey : e.ctrlKey) && this.mode === "view" && this.got && !this.got.paused && this.got.taskling.engine !== "codex") {
       e.preventDefault();
       this.startRun();
@@ -477,11 +582,11 @@ export class TasklingPage {
               "div",
               { class: "fld confirm", role: "alertdialog", "aria-label": `Remove ${this.name}` },
               h("h2", {}, `Remove ${this.name}?`),
-              h("p", {}, "Deletes its spec, versions, run history and the skill files Tasklings made. Your own skills are untouched."),
+              h("p", {}, REMOVES),
               h(
                 "div",
                 { class: "range" },
-                h("button", { class: "btn", type: "button", onclick: () => ((this.confirmBroken = false), this.render()) }, "Keep it"),
+                h("button", { class: "btn", type: "button", onclick: () => ((this.confirmBroken = false), this.render()) }, "Cancel"),
                 h("button", { class: "btn danger", type: "button", id: "confirm-remove-broken", onclick: () => void this.removeBroken() }, "Remove"),
               ),
             )
@@ -497,43 +602,12 @@ export class TasklingPage {
     const look = this.mode === "look" && this.look ? this.look : this.lookOf(t);
     const viewing = this.mode === "view";
     const paused = this.got?.paused ?? false;
-    const run = h(
-      "button",
-      {
-        class: "btn primary",
-        type: "button",
-        id: "run",
-        disabled: !viewing || paused || t.engine === "codex",
-        title: paused ? "Paused: resume it to run it" : t.engine === "codex" ? "Runs use Claude Code; this taskling is for Codex" : false,
-        onclick: () => this.startRun(),
-      },
-      "Run",
-      h("kbd", {}, "⌘↵"),
-    );
-    const button = (label: string, onclick: () => void, id?: string) => h("button", { class: "btn", type: "button", id: id ?? false, disabled: !viewing, onclick }, label);
-    const header = h(
-      "div",
-      { class: "dhead" },
-      mascot(look, "big"),
-      h(
-        "div",
-        {},
-        h("h1", {}, t.name, paused ? h("span", { class: "c3 tag" }, "Paused") : null),
-        h("p", {}, t.description),
-        h(
-          "div",
-          { class: "acts" },
-          run,
-          button("Edit", () => this.startEdit(t)),
-          button("Change look", () => ((this.mode = "look"), (this.look = this.lookOf(t)), this.render())),
-          button("Teach from a session…", () => ((this.picking = true), this.render()), "teach-from"),
-          button("Share…", () => this.startShare(t), "share"),
-          button(paused ? "Resume" : "Pause", () => void this.act(async () => void (await this.daemon.call("taskling.pause", { name: t.name, paused: !paused }))), "pause"),
-          button("Remove", () => ((this.mode = "remove"), this.render())),
-        ),
-        paused ? h("p", { class: "note" }, `Paused: Tasklings won't start new runs. Running ones carry on, and /${t.name} still works in Claude Code.`) : null,
-      ),
-    );
+    const header =
+      this.mode === "view"
+        ? this.headerView(t, look, paused)
+        : this.mode === "remove"
+          ? null
+          : h("div", { class: "dhead form" }, this.mode === "look" ? null : mascot(look, "mini"), h("h1", {}, TITLE[this.mode](t.name, t.version)));
     const body =
       this.mode === "run"
         ? this.runView(t)
@@ -572,7 +646,7 @@ export class TasklingPage {
           header,
           this.error ? h("p", { class: "note bad", role: "alert" }, this.error) : null,
           this.warning ? h("p", { class: "note bad", role: "status" }, this.warning) : null,
-          this.wrote && viewing ? h("p", { class: "note", role: "status", id: "wrote" }, "Wrote ", h("span", { class: "mono" }, this.wrote), ". Commit and push it: anyone who pulls and works there in Tasklings can add it from Home.") : null,
+          this.wrote && viewing ? h("p", { class: "note", role: "status", id: "wrote" }, "Wrote ", h("span", { class: "mono" }, this.wrote), ". Commit and push it to share it. Others who open that repository in Tasklings will see it on Home.") : null,
           ...body,
         ),
       ),
@@ -593,189 +667,154 @@ export class TasklingPage {
     }
   }
 
-  private recipeView(t: Taskling): Child[] {
-    const source = this.got?.source;
-    const history = this.got?.history ?? [];
-    const fact = (label: string, value: Child, note?: string) => h("div", {}, h("span", {}, label), value, note ? h("span", {}, note) : null);
-    const section = (title: string, note: string | null, ...children: Child[]) =>
-      h("section", {}, h("h2", {}, title, note ? h("span", { class: "c3" }, note) : null), ...children);
-    const list = (items: Child[]) => h("ul", { class: "plain" }, ...items.map((item) => h("li", {}, item)));
-    return [
+  /** Who it is, Run and Edit, and the rest in a menu. */
+  private headerView(t: Taskling, look: Look, paused: boolean): HTMLElement {
+    const pause = () => void this.act(async () => void (await this.daemon.call("taskling.pause", { name: t.name, paused: !paused })));
+    const item = (label: string, id: string, onclick: () => void) =>
+      h("button", { type: "button", id, onclick: () => (this.opened.delete("more"), onclick()) }, label);
+    const note =
+      t.engine === "codex"
+        ? "This taskling is for Codex. Tasklings only runs Claude Code, so it can't be run or automated here."
+        : paused
+          ? `New runs are paused. /${t.name} still works in Claude Code.`
+          : null;
+    return h(
+      "div",
+      { class: "dhead" },
+      mascot(look, "big"),
+      h("div", {}, h("h1", {}, t.name, paused ? h("span", { class: "c3 tag" }, "Paused") : null), h("p", {}, t.description), note ? h("p", { class: "note", id: "run-note-why" }, note) : null),
       h(
         "div",
-        { class: "facts" },
-        fact("Starts", ...this.startsFact(t)),
-        fact("Runs on", ENGINE[t.engine], t.model ? modelName(t.model) : ""),
-        fact(
-          `Last ${this.got!.stats.days} days`,
-          recentRuns(this.got!.stats, t.place),
-          [this.got!.stats.last ? lastRun(this.got!.stats.last, t.place) : "", `${this.got!.stats.clean} clean in all`].filter(Boolean).join(" · "),
+        { class: "acts" },
+        paused
+          ? h("button", { class: "btn primary", type: "button", id: "pause", onclick: pause }, "Resume")
+          : t.engine === "codex"
+            ? null
+            : h("button", { class: "btn primary", type: "button", id: "run", onclick: () => this.startRun() }, "Run", h("kbd", {}, "⌘↵")),
+        h("button", { class: "btn", type: "button", id: "edit", onclick: () => this.startEdit(t) }, "Edit"),
+        h(
+          "details",
+          { class: "menu", ...this.kept("more") },
+          h("summary", { class: "btn" }, "More"),
+          h(
+            "div",
+            {},
+            item("Suggest a change from a session…", "teach-from", () => ((this.picking = true), this.render())),
+            item("Share…", "share", () => this.startShare(t)),
+            item("Change mascot…", "change-look", () => ((this.mode = "look"), (this.look = this.lookOf(t)), this.render())),
+            paused ? null : item("Pause", "pause", pause),
+            h("hr"),
+            item("Remove…", "remove", () => ((this.mode = "remove"), this.render())),
+          ),
         ),
-        t.place === "folder" ? fact("Writes", "A new folder each run") : fact("Publishes", PUBLISH_SHORT[t.publish ?? "pr"]),
       ),
+    );
+  }
+
+  /** The attributes of a `<details>` that stays as it was across a rebuild. */
+  private kept(id: string): { id: string; open: boolean; ontoggle: (e: Event) => void } {
+    return { id, open: this.opened.has(id), ontoggle: (e) => void ((e.target as HTMLDetailsElement).open ? this.opened.add(id) : this.opened.delete(id)) };
+  }
+
+  /** A section that's folded until asked for, with what it holds in a few words. */
+  private fold(id: string, title: string, note: Child, ...children: Child[]): HTMLElement {
+    return h("details", { class: "fold", ...this.kept(id) }, h("summary", {}, h("h2", {}, title), typeof note === "string" ? h("span", { class: "c3" }, note) : note), h("div", {}, ...children));
+  }
+
+  private recipeView(t: Taskling): Child[] {
+    const got = this.got!;
+    return [
+      this.automationView(t),
       // A step a run can't do: it would stop there.
-      this.got!.gh_writes.length
-        ? h(
-            "p",
-            { class: "flat warn", id: "gh-writes" },
-            ...inline(`A run can only read with gh, so it would stop at ${this.got!.gh_writes.map((c) => `\`${c}\``).join(", ")}. Do that step yourself, or edit the recipe.`),
-          )
-        : null,
-      ...(this.picking ? [this.pickerView(t)] : []),
+      ghWrites(got.gh_writes, "Do that step yourself, or edit the recipe."),
+      ...(this.picking ? [this.pickerView()] : []),
       ...this.suggestionsView(t),
       // How it has been going, then what it does.
-      this.runsSection(),
-      this.automationSection(t),
-      section(
-        "Recipe",
-        `Version ${t.version}${history.length > 1 ? ` · ${history.length - 1} earlier` : ""}`,
-        h("ol", { class: "steps" }, ...t.steps.map((step) => h("li", {}, h("span", {}, ...inline(step))))),
+      this.runsSection(t),
+      ...recipeBody(t),
+      h(
+        "div",
+        { class: "folds" },
+        this.fold("may", "Permissions", permissionsBrief(t), permissionsTable(t, got.allowed, got.mode)),
+        t.assumed?.length ? this.fold("assumed", "Assumptions", String(t.assumed.length), bullets(t.assumed)) : null,
+        this.historySection(t, got.source ?? null),
+        this.exportsSection(),
       ),
-      section("Done when", null, h("p", { class: "flat" }, ...inline(t.done_when))),
-      t.rules?.length
-        ? section(
-            "Rules",
-            null,
-            list(t.rules.map((r) => h("span", {}, ...inline(r.text), r.learned_from ? h("span", { class: "mark" }, `turn ${r.learned_from.turn}`) : null))),
-          )
-        : null,
-      t.inputs?.length
-        ? section("Inputs", "asked for when it runs", list(t.inputs.map((i) => h("span", {}, h("span", { class: "mono" }, `{${i.name}}`), h("span", { class: "c3" }, ` ${inputHint(i)}`)))))
-        : null,
-      section("Permissions", "what its runs may do", permissionsTable(t, this.got!.allowed, this.got!.mode)),
-      section(
-        "Assumed, not asked",
-        null,
-        t.assumed?.length ? h("ul", { class: "assume" }, ...t.assumed.map((a) => h("li", {}, ...inline(a)))) : h("p", { class: "flat c2" }, "Nothing assumed."),
-      ),
-      this.historySection(t, source ?? null),
-      this.exportsSection(),
     ].filter((e): e is HTMLElement => e !== null);
   }
 
-  /** The skill files made from the recipe: folded, since the recipe above
-   * says what they do, with whether the copies in place match. */
+  /** The skill files made from the recipe: the recipe above says what they
+   * do, so only a copy that doesn't match says so while folded. */
   private exportsSection(): HTMLElement {
     const { files, dropped_tools } = this.got!.exports;
     const roots = [...new Set(files.map((f) => f.root))];
     const tab = roots.includes(this.exportTab) ? this.exportTab : (roots[0] ?? "claude");
     const off = files.find((f) => f.on_disk !== "same");
-    return h(
-      "section",
-      { id: "exports" },
-      h(
-        "details",
-        // Kept across the rebuild a live update makes.
-        { open: this.exportsOpen, ontoggle: (e) => (this.exportsOpen = (e.target as HTMLDetailsElement).open) },
-        h("summary", {}, h("h2", {}, "Exported files", h("span", { class: off ? "warn" : "c3" }, ON_DISK[off?.on_disk ?? "same"]))),
-        roots.length < 2
-          ? null
-          : h(
-              "span",
-              { class: "seg", role: "group", "aria-label": "Export" },
-              ...roots.map((root) =>
-                h("button", { type: "button", "aria-pressed": String(root === tab), onclick: () => ((this.exportTab = root), this.render()) }, ROOTS[root]),
-              ),
+    return this.fold(
+      "exports",
+      "Skill files",
+      off ? h("span", { class: "warn" }, ON_DISK[off.on_disk]) : null,
+      roots.length < 2
+        ? null
+        : h(
+            "span",
+            { class: "seg", role: "group", "aria-label": "Export" },
+            ...roots.map((root) =>
+              h("button", { type: "button", "aria-pressed": String(root === tab), onclick: () => ((this.exportTab = root), this.render()) }, ROOTS[root]),
             ),
-        ...files
-          .filter((f) => f.root === tab)
-          .flatMap((f) => [
-            h("p", { class: "mono c3 fpath" }, f.path, " ", h("span", { class: f.on_disk === "same" ? "ok" : "warn" }, ON_DISK[f.on_disk], f.problem ? ` (${f.problem})` : "")),
-            h("pre", { class: "code" }, f.text),
-          ]),
-        dropped_tools.length
-          ? h("p", { class: "flat c3" }, `Claude Code asks first for ${dropped_tools.join(", ")}, because a check or a never rule covers them.`)
-          : null,
-      ),
+          ),
+      ...files
+        .filter((f) => f.root === tab)
+        .flatMap((f) => [
+          h("p", { class: "mono c3 fpath" }, f.path, " ", h("span", { class: f.on_disk === "same" ? "" : "warn" }, ON_DISK[f.on_disk], f.problem ? ` (${f.problem})` : "")),
+          h("pre", { class: "code" }, f.text),
+        ]),
+      dropped_tools.length ? h("p", { class: "flat c3" }, `Not pre-approved in the skill, because this recipe asks first or never allows them: ${dropped_tools.join(", ")}.`) : null,
     );
   }
 
-  /** The facts strip's "Starts": what will actually happen. On its own
-   * only while nothing holds it (paused, waiting for a confirmation, or
-   * stopped by an error say so instead). */
-  private startsFact(t: Taskling): [string, string] {
+  /** When it starts, in a line, and what's wrong with that. Null for a Codex
+   * skill, which Tasklings never starts. */
+  private automationView(t: Taskling): HTMLElement | null {
     const a = this.got!.automation;
-    // "Runs on" beside it names the agent.
-    const by = `/${t.name}`;
-    if (!a.automation || a.error) return [STARTS[t.trigger.kind], a.error ? "Not on its own: see below" : by];
-    if (this.got!.paused) return ["Paused", `${whenText(a.automation.when)} once resumed`];
-    if (a.stale) return ["Waiting for you", `Confirm version ${t.version} to run it on its own`];
-    return [whenText(a.automation.when), by];
-  }
-
-  private automationSection(t: Taskling): HTMLElement {
-    const a = this.got!.automation;
-    const clean = this.got!.stats.clean;
-    const head = h("h2", {}, "Automation");
-    const folder = t.place === "folder";
-    const stop = h("button", { class: "btn", type: "button", id: "unautomate", disabled: this.mode !== "view", onclick: () => void this.act(async () => void (await this.daemon.call("automation.clear", { name: t.name }))) }, "Stop running on its own");
-    if (a.error) {
-      return h("section", { id: "automation" }, head, h("p", { class: "flat bad" }, `Nothing starts on its own: ${a.error}`), h("div", { class: "range" }, stop));
-    }
-    if (!a.automation && t.tools.connectors?.length) {
-      return h("section", { id: "automation" }, head, h("p", { class: "flat c2", id: "connectors-attended" }, "It reads from your connectors, so it can't run on its own yet."));
-    }
-    if (!a.automation && t.tools.browser?.sites.length) {
-      return h(
-        "section",
-        { id: "automation" },
-        head,
-        h("p", { class: "flat c2", id: "browser-attended" }, "It uses your browser, so it can't run on its own yet."),
-      );
-    }
-    if (!a.automation) {
-      const status =
-        clean < a.clean_needed
-          ? h("p", { class: "flat c2", title: "Clean: published or marked done, with nothing sent back or corrected" }, `${clean} of ${a.clean_needed} recommended clean runs so far.`)
-          : h("p", { class: "flat c2" }, `${clean} clean runs.`);
-      return h(
-        "section",
-        { id: "automation" },
-        head,
-        h("div", { class: "status-row" }, status, h("button", { class: "btn", type: "button", id: "automate", disabled: this.mode !== "view", onclick: () => this.startAutomate(t) }, "Automate…")),
-      );
-    }
     const auto = a.automation;
-    const at = "once" in auto.when ? `once, ${onceText(auto.when.once)}` : "schedule" in auto.when ? when(auto.when.schedule) : null;
-    const where =
-      at && auto.folder
-        ? [`Runs ${at}, in `, h("span", { class: "mono" }, auto.folder), "."]
-        : at
-          ? [`Runs ${at}, in `, h("span", { class: "mono" }, auto.repo ?? ""), " from ", h("span", { class: "mono" }, auto.base), "."]
-          : ["Runs when a required check fails on one of your pull requests in ", h("span", { class: "mono" }, auto.repo ?? ""), ", on that pull request's branch."];
-    // What happens with nobody there, after "Next: …".
-    const waits = folder
-      ? "Each run ends when it finishes, and what it would check with you is refused."
-      : "It waits for you only to publish.";
-    return h(
-      "section",
-      { id: "automation" },
-      head,
-      h("p", { class: "flat" }, ...where),
-      auto.note ? h("p", { class: "flat c2", id: "automation-note" }, "Its note: ", h("q", {}, auto.note)) : null,
-      auto.forced && clean < a.clean_needed ? h("p", { class: "flat warn", id: "armed-anyway" }, `Armed anyway, with ${clean} of ${a.clean_needed} clean runs.`) : null,
+    if (!auto && !a.error && t.engine === "codex") return null;
+    const link = (label: string, id: string, onclick: () => void) => h("button", { class: "link", type: "button", id, onclick }, label);
+    const off = () => link("Turn off", "unautomate", () => void this.act(async () => void (await this.daemon.call("automation.clear", { name: t.name }))));
+    const line = (text: Child[], ...actions: Child[]) => h("div", { class: "line" }, h("p", { class: "flat" }, ...text), h("span", { class: "range" }, ...actions));
+    const view = (...children: Child[]) => h("section", { id: "automation", "aria-label": "Automation" }, ...children);
+    if (a.error) return view(line([h("span", { class: "bad" }, `Automation is blocked: ${a.error}`)], off()));
+    if (!auto) {
+      const why = attended(t.tools.browser?.sites ?? [], t.tools.connectors ?? []);
+      return view(line(["Runs when you start it.", why ? h("span", { class: "c2", id: "attended" }, ` ${why}`) : null], why ? null : link("Automate…", "automate", () => this.startAutomate(t))));
+    }
+    const mono = (text: string) => h("span", { class: "mono" }, text);
+    const at = "once" in auto.when ? `once, ${onceText(auto.when.once)},` : "schedule" in auto.when ? when(auto.when.schedule) : null;
+    const where = at
+      ? auto.folder
+        ? [`Runs ${at} in `, mono(auto.folder), "."]
+        : [`Runs ${at} in `, mono(auto.repo ?? ""), " from ", mono(auto.base), "."]
+      : ["Runs when a required check fails on one of your pull requests in ", mono(auto.repo ?? ""), "."];
+    const clean = this.got!.stats.clean;
+    const missed = a.fires.filter((f) => f.outcome in MISSED).slice(0, MISSED_SHOWN);
+    const note = (cls: string, id: string | false, ...text: Child[]) => h("p", { class: `flat ${cls}`, id }, ...text);
+    return view(
+      line([...where, "schedule" in auto.when && a.due_next && !this.got!.paused && !a.stale ? h("span", { class: "c2" }, ` Next: ${slotText(a.due_next)}.`) : null], link("Change…", "change-automation", () => this.startAutomate(t, auto)), off()),
+      auto.note ? note("c2", "automation-note", `Note: ${auto.note}`) : null,
+      auto.forced && clean < a.clean_needed ? note("c2", "armed-anyway", `Automated with fewer than ${a.clean_needed} clean runs (${clean} so far).`) : null,
       this.got!.paused
-        ? h("p", { class: "flat warn", id: "automation-paused" }, "Paused: nothing starts on its own until you resume. Missed times are skipped.")
+        ? note("warn", "automation-paused", "Paused. Missed times are skipped.")
         : a.stale
-        ? h(
-            "p",
-            { class: "flat warn" },
-            `The recipe changed since you agreed to version ${auto.version}. It won't run on its own until you confirm version ${t.version}. `,
-            // Through the form, with its permissions, whatever the clean runs.
-            h("button", { class: "link", type: "button", id: "confirm-version", onclick: () => this.startAutomate(t, auto) }, `Look at version ${t.version}…`),
-          )
-        : a.due_next
-          ? h("p", { class: "flat c3" }, `Next: ${slotText(a.due_next)}. ${waits}`)
-          : h("p", { class: "flat c3" }, waits),
-      a.poll_error ? h("p", { class: "flat warn" }, `Couldn't look at your pull requests: ${a.poll_error}`) : null,
-      a.fires.length
-        ? h(
-            "ul",
-            { class: "plain fires" },
-            ...a.fires.map((f) => h("li", { class: f.outcome === "started" ? "" : "c3" }, `${fireWhere(f)} · ${FIRED[f.outcome]}${f.why ? `: ${f.why}` : ""}`)),
-          )
-        : null,
-      h("div", { class: "range" }, h("button", { class: "btn", type: "button", disabled: this.mode !== "view", onclick: () => this.startAutomate(t, auto) }, "Change…"), stop),
+          ? note(
+              "warn",
+              false,
+              `The recipe changed after you automated version ${auto.version}. It won't start until you review version ${t.version}. `,
+              // Through the form, with its permissions, whatever the clean runs.
+              link(`Review version ${t.version}…`, "confirm-version", () => this.startAutomate(t, auto)),
+            )
+          : null,
+      a.poll_error ? note("warn", false, `Couldn't check your pull requests: ${a.poll_error}`) : null,
+      ...missed.map((f) => note("c2", false, `${fireWhere(f)} ${MISSED[f.outcome]}${f.why ? `: ${f.why}` : ""}`)),
     );
   }
 
@@ -818,17 +857,10 @@ export class TasklingPage {
     // Nothing in a folder fails CI.
     if (folder && plan.on === "ci") plan.on = "schedule";
     const choices = PLAN_ON.filter(([on]) => !(folder && on === "ci"));
-    const field = (label: string, id: string, value: string, placeholder: string, set: (v: string) => void, type = "text", wide = false) =>
-      h(
-        "label",
-        { class: `fld${wide ? " wide" : ""}` },
-        h("span", { class: "c3" }, label),
-        Object.assign(h("input", { type, id, placeholder, spellcheck: "false", oninput: (e) => set((e.target as HTMLInputElement).value) }), { value }),
-      );
-    const days = h(
-      "div",
-      { class: "fld fit" },
-      h("span", { class: "c3" }, "On"),
+    const field = (label: string, id: string, value: string, placeholder: string, set: (v: string) => void, type = "text", hint = "") => formRow(label, id, box(id, value, placeholder, set, type), hint ? h("p", { class: "c3 small" }, hint) : null);
+    const days = formRow(
+      "Days",
+      null,
       h(
         "div",
         { class: "days", role: "group", "aria-label": "Days" },
@@ -852,7 +884,7 @@ export class TasklingPage {
         ),
       ),
     );
-    const note = h("textarea", { id: "plan-message", rows: "3", "aria-label": "Note",  maxlength: String(NOTE_MAX), placeholder: "Optional. Why it runs, or anything to do differently.", oninput: (e) => (plan.note = (e.target as HTMLTextAreaElement).value) }) as HTMLTextAreaElement;
+    const note = h("textarea", { id: "plan-message", rows: "2", maxlength: String(NOTE_MAX), placeholder: "Optional. Added to the recipe for each run.", oninput: (e) => (plan.note = (e.target as HTMLTextAreaElement).value) }) as HTMLTextAreaElement;
     note.value = plan.note;
     const save = () => {
       const inputs = Object.fromEntries(Object.entries(plan.inputs).filter(([, v]) => v.trim() !== ""));
@@ -863,94 +895,46 @@ export class TasklingPage {
     return [
       h(
         "div",
-        { class: "fld" },
-        h("h2", {}, `Automate ${t.name}`),
-        h(
-          "p",
-          {},
-          folder
-            ? `Version ${t.version} runs with nobody watching, in a new folder of its own each time, and the run ends when it finishes.`
-            : `Version ${t.version} runs with nobody watching, and publishes only after you approve.`,
-        ),
-      ),
-      h(
-        "div",
-        { class: "fld" },
-        h("h3", {}, "When"),
-        h(
-          "div",
-          { class: "opts inline", role: "radiogroup", "aria-label": "When" },
-          ...choices.map(([on, label]) =>
-            h(
-              "label",
-              {},
-              Object.assign(h("input", { type: "radio", name: "plan-on", value: on, "data-on": on, onchange: () => ((plan.on = on), this.render()) }), { checked: plan.on === on }),
-              h("span", {}, label),
+        { class: "form" },
+        formRow(
+          "When",
+          null,
+          h(
+            "div",
+            { class: "opts inline", role: "radiogroup", "aria-label": "When" },
+            ...choices.map(([on, label]) =>
+              h(
+                "label",
+                {},
+                Object.assign(h("input", { type: "radio", name: "plan-on", value: on, "data-on": on, onchange: () => ((plan.on = on), this.render()) }), { checked: plan.on === on }),
+                h("span", {}, label),
+              ),
             ),
           ),
+          // Only the chosen option's fine print.
+          h("p", { class: "c3 small", id: "plan-note" }, PLAN_ON.find(([on]) => on === plan.on)![2]),
         ),
-        plan.on === "ci"
-          ? null
-          : h(
-              "div",
-              { class: "row" },
-              plan.on === "once" ? field("Date", "plan-date", plan.date, "", (v) => (plan.date = v), "date") : null,
-              field("At", "plan-at", plan.at, "09:00", (v) => (plan.at = v), "time"),
-              plan.on === "schedule" ? days : null,
-            ),
-        // Only the chosen option's fine print.
-        h("p", { class: "flat c3", id: "plan-note" }, PLAN_ON.find(([on]) => on === plan.on)![2]),
-      ),
-      h(
-        "div",
-        { class: "fld" },
-        h("h3", {}, "Where"),
+        plan.on === "once" ? field("Date", "plan-date", plan.date, "", (v) => (plan.date = v), "date") : null,
+        plan.on === "ci" ? null : field("Time", "plan-at", plan.at, "09:00", (v) => (plan.at = v), "time"),
+        plan.on === "schedule" ? days : null,
         folder
-          ? h(
-              "div",
-              { class: "row" },
-              field("Folder", "plan-folder", plan.repo, "/path/to/a/folder", (v) => (plan.repo = v), "text", true),
-            )
-          : h(
-              "div",
-              { class: "row" },
-              field("Repository folder", "plan-repo", plan.repo, "/path/to/your/repo", (v) => (plan.repo = v), "text", true),
-              plan.on === "ci" ? null : field("Start from branch", "plan-base", plan.base, "main", (v) => (plan.base = v)),
-            ),
-        folder ? h("p", { class: "flat c3" }, "Claude Code must already trust it: the folder you recorded in is. Nobody is there to answer its question.") : null,
+          ? field("Folder", "plan-folder", plan.repo, "/path/to/a/folder", (v) => (plan.repo = v), "text", "Pick a folder Claude Code already trusts, like the one you recorded in. Unattended, nobody can answer its trust prompt.")
+          : field("Repository", "plan-repo", plan.repo, "/path/to/your/repo", (v) => (plan.repo = v)),
+        folder || plan.on === "ci" ? null : field("Starting branch", "plan-base", plan.base, "main", (v) => (plan.base = v)),
+        ...(t.inputs ?? []).map((input) => inputRow(input, `plan-input-${input.name}`, plan.inputs)),
+        formRow("Note", "plan-message", note),
       ),
-      t.inputs?.length
-        ? h(
-            "div",
-            { class: "fld" },
-            h("h3", {}, "Inputs"),
-            h("div", { class: "row" }, ...t.inputs.map((input) => field(input.name, `plan-input-${input.name}`, plan.inputs[input.name] ?? "", inputHint(input), (v) => (plan.inputs[input.name] = v)))),
-          )
-        : null,
-      h("div", { class: "fld" }, h("h3", {}, plan.on === "once" ? "Note for the run" : "Note for each run"), h("p", {}, "Added to what Claude reads after the recipe."), note),
-      h(
-        "div",
-        { class: "fld" },
-        h("h3", {}, "With nobody watching"),
-        h("p", {}, folder ? "What it would check with you is refused." : "What it would check with you is refused. Publishing still waits for your approval."),
-        permissionsTable(t, this.got!.allowed, this.got!.mode),
-      ),
-      h(
-        "div",
-        { class: "pfoot" },
-        anyway
-          ? h(
-              "span",
-              { class: "note warn", id: "anyway-warning" },
-              folder
-                ? `${clean} of ${needed} recommended clean runs. Everything it does happens unattended.`
-                : `${clean} of ${needed} recommended clean runs. Nothing is published until you approve, but everything else happens unattended.`,
-            )
-          : h("span", { class: "grow" }),
-        h("button", { class: "btn", type: "button", onclick: () => ((this.mode = "view"), (this.error = null), this.render()) }, "Cancel"),
+      h("section", {}, h("h2", {}, "Permissions when unattended"), permissionsTable(t, this.got!.allowed, this.got!.mode, true)),
+      this.footer(
+        anyway ? h("span", { class: "note warn", id: "anyway-warning" }, `${clean} of ${needed} recommended clean runs so far. A clean run is ${folder ? "" : "published or "}marked done without corrections.`) : null,
         h("button", { class: "btn primary", type: "button", id: "save-automation", onclick: save }, plan.on === "once" ? "Schedule run" : plan.on === "schedule" ? "Save schedule" : "Turn on"),
       ),
     ];
+  }
+
+  /** A form's last row: what to know before the button, Cancel, the button. */
+  private footer(note: HTMLElement | null, primary: HTMLElement): HTMLElement {
+    return h("div", { class: "pfoot" }, note ?? h("span", { class: "grow" }), h("button", { class: "btn", type: "button", onclick: () => ((this.mode = "view"), (this.error = null), this.render()) }, "Cancel"), primary);
   }
 
   /** Starts a suggested change from the corrections in `session`. */
@@ -962,34 +946,30 @@ export class TasklingPage {
   private picking = false;
   /** The picker shows every session, not just the newest few. */
   private pickAll = false;
-  private pickerView(t: Taskling): HTMLElement {
+  private pickerView(): HTMLElement {
     const all = this.actions.sessions().filter((s) => s.turns > 0);
     const sessions = this.pickAll ? all : all.slice(0, PICKER_SHOWN);
     return h(
       "section",
       { id: "teach-picker" },
-      h("h2", {}, "Teach from a session", h("span", { class: "c3" }, "where you did this job and corrected how")),
+      h("h2", {}, "Suggest a change from a session"),
       sessions.length
         ? h(
             "ul",
-            { class: "plain" },
+            { class: "plain rows" },
             ...sessions.map((s) =>
               h(
                 "li",
                 {},
                 h("button", { class: "link", type: "button", "data-teach-session": s.id, onclick: () => ((this.picking = false), this.teach(s.id)) }, s.title ?? "Untitled session"),
-                h("span", { class: "c3" }, ` · ${s.cwd?.split("/").filter(Boolean).pop() ?? ""} · ${s.turns === 1 ? "1 turn" : `${s.turns} turns`}`),
+                h("span", { class: "c2" }, s.cwd?.split("/").filter(Boolean).pop() ?? ""),
+                h("span", { class: "c3" }, s.turns === 1 ? "1 turn" : `${s.turns} turns`),
               ),
             ),
           )
-        : h("p", { class: "flat c2" }, "No sessions with turns yet."),
+        : h("p", { class: "flat c2" }, "No sessions yet."),
       all.length > sessions.length
-        ? h(
-            "p",
-            { class: "flat c3" },
-            `The newest ${sessions.length} of ${all.length}. `,
-            h("button", { class: "link", type: "button", id: "teach-show-all", onclick: () => ((this.pickAll = true), this.render()) }, "Show all"),
-          )
+        ? h("p", { class: "flat" }, h("button", { class: "link", type: "button", id: "teach-show-all", onclick: () => ((this.pickAll = true), this.render()) }, `Show all ${all.length}`))
         : null,
       h("div", { class: "range" }, h("button", { class: "btn", type: "button", onclick: () => ((this.picking = false), this.render()) }, "Cancel")),
     );
@@ -1010,7 +990,7 @@ export class TasklingPage {
       const dismiss = h("button", { class: "btn", type: "button", "data-dismiss": g.id, onclick: () => void this.act(async () => void (await this.daemon.call("teach.dismiss", { name: t.name, id: g.id }))) }, "Dismiss");
       const body: (HTMLElement | null)[] =
         g.stage === "running"
-          ? [h("p", { class: "flat c2" }, "Working out a change from your corrections…")]
+          ? [h("p", { class: "flat c2" }, "Reading your corrections…")]
           : g.stage === "failed"
             ? [h("p", { class: "flat bad" }, g.error), h("div", { class: "range" }, dismiss)]
             : g.stage === "refused"
@@ -1018,7 +998,7 @@ export class TasklingPage {
                   h(
                     "p",
                     { class: "flat" },
-                    `Refused: it would ${g.loosens.map(loosening).join(", ")}. Teach only tightens a recipe. Use Edit if you mean it.`,
+                    `Not suggested, because it would ${g.loosens.map(loosening).join(", ")}. A suggestion can only tighten a recipe. To loosen it, use Edit.`,
                   ),
                   h("div", { class: "range" }, dismiss),
                 ]
@@ -1029,11 +1009,11 @@ export class TasklingPage {
                     ? h(
                         "p",
                         { class: "flat warn" },
-                        `Made from version ${g.from_version}. The recipe has changed since, so it can't be applied. `,
-                        h("button", { class: "link", type: "button", "data-teach-again": g.id, onclick: () => void this.teach(g.session) }, "Teach again from the same session"),
+                        `Made for version ${g.from_version}. The recipe has changed since, so it can't be applied. `,
+                        h("button", { class: "link", type: "button", "data-teach-again": g.id, onclick: () => void this.teach(g.session) }, "Suggest again from the same session"),
                       )
                     : null,
-                  ...g.changes.map((section) => h("div", {}, h("p", { class: "flat c3" }, SECTION[section]), diffBlock(field(t, section), field(g.proposed, section)))),
+                  ...g.changes.map((section) => h("div", {}, h("p", { class: "flat c2" }, capital(SECTION[section])), diffBlock(field(t, section), field(g.proposed, section)))),
                   h(
                     "div",
                     { class: "range" },
@@ -1043,14 +1023,14 @@ export class TasklingPage {
                         class: "btn primary",
                         type: "button",
                         "data-apply": g.id,
-                        disabled: g.stale || this.mode !== "view",
+                        disabled: g.stale,
                         onclick: () =>
                           void this.act(async () => {
                             const done = await this.daemon.call("teach.apply", { name: t.name, id: g.id });
                             if (done.export_error) this.warning = done.export_error;
                           }),
                       },
-                      "Apply to recipe",
+                      "Apply",
                     ),
                     dismiss,
                   ),
@@ -1058,8 +1038,9 @@ export class TasklingPage {
       return h(
         "section",
         { class: "suggestion", "data-suggestion": g.id },
-        h("h2", {}, "Suggested change", h("span", { class: "c3" }, where)),
-        h("div", { class: "suggest" }, ...body),
+        h("h2", {}, "Suggested change"),
+        h("p", { class: "flat c2" }, where),
+        ...body,
       );
     });
   }
@@ -1072,7 +1053,7 @@ export class TasklingPage {
           ? sections(v.changes)
           : v.version === 1
             ? source
-              ? `Hatched from turns ${source.from}–${source.to} of session ${source.session.slice(0, 8)}`
+              ? `Hatched from turns ${source.from}–${source.to} of a session`
               : this.got!.added_from
                 ? `Added from ${this.got!.added_from}`
                 : "First version"
@@ -1083,7 +1064,7 @@ export class TasklingPage {
           ? h("span", { class: "bad" }, "Doesn't load")
           : !v.restores?.length
             ? h("span", { class: "c3" }, "Same as current")
-            : h("button", { class: "btn", type: "button", "data-rollback": String(v.version), disabled: this.mode !== "view", onclick: () => ((this.rollbackTo = { to: v.version, seen: t.version }), this.render()) }, "Roll back");
+            : h("button", { class: "btn", type: "button", "data-rollback": String(v.version), onclick: () => ((this.rollbackTo = { to: v.version, seen: t.version }), this.render()) }, "Roll back");
       return h(
         "tr",
         {},
@@ -1100,11 +1081,11 @@ export class TasklingPage {
     const confirm = target
       ? h(
           "div",
-          { class: "suggest", role: "alertdialog", "aria-label": `Roll back to version ${target.version}` },
+          { class: "confirm-row", role: "alertdialog", "aria-label": `Roll back to version ${target.version}` },
           h(
             "span",
             {},
-            `Roll back to version ${target.version}? It changes ${sectionsInProse(target.restores ?? [])}, and is saved as version ${t.version + 1}. Nothing is lost.`,
+            `Roll back to version ${target.version}? This changes ${sectionsInProse(target.restores ?? [])} and saves version ${t.version + 1}. Version ${t.version} stays in History.`,
           ),
           h(
             "div",
@@ -1128,10 +1109,11 @@ export class TasklingPage {
           ),
         )
       : null;
-    return h(
-      "section",
-      { id: "history" },
-      h("h2", {}, "History"),
+    const saved = this.got!.history.find((v) => v.version === t.version)?.saved_ms;
+    return this.fold(
+      "history",
+      "History",
+      `Version ${t.version}${saved ? `, saved ${ago(saved)}` : ""}`,
       confirm,
       h(
         "div",
@@ -1141,17 +1123,22 @@ export class TasklingPage {
     );
   }
 
-  /** Its latest runs, the rest one click away. Nothing before the first:
-   * the facts above already say so. */
-  private runsSection(): HTMLElement | null {
+  /** Its latest runs, the rest one click away. Nothing before the first. */
+  private runsSection(t: Taskling): HTMLElement | null {
     const all = this.got!.runs;
     if (!all.length) return null;
     const runs = this.allRuns ? all : all.slice(0, RUNS_FIRST);
     const duration = (from: number, to: number | null) => {
       if (to === null) return "—";
-      const minutes = Math.round((to - from) / 60000);
+      const minutes = Math.floor((to - from) / 60000);
+      if (minutes < 1) return "<1m";
       return minutes < 60 ? `${minutes}m` : `${Math.floor(minutes / 60)}h ${minutes % 60}m`;
     };
+    const mark = (text: string | false | undefined) => (text ? h("span", { class: "mark" }, text) : null);
+    // Why it wasn't clean, unless its result says that already.
+    const why = (r: (typeof all)[number]) => r.unclean?.filter((u) => u !== "not_published" && u !== "stopped").map((u) => UNCLEAN[u])[0];
+    // Only runs Claude Code counted have a cost.
+    const costs = runs.some((r) => r.cost_usd !== undefined);
     return h(
       "section",
       { id: "runs" },
@@ -1159,8 +1146,7 @@ export class TasklingPage {
         "h2",
         {},
         "Runs",
-        this.got!.stats.total > runs.length ? h("span", { class: "c3" }, `latest ${runs.length}`) : null,
-        all.length > runs.length ? h("button", { class: "link", type: "button", id: "runs-all", onclick: () => ((this.allRuns = true), this.render()) }, `Show ${all.length}`) : null,
+        all.length > runs.length ? h("button", { class: "link", type: "button", id: "runs-all", onclick: () => ((this.allRuns = true), this.render()) }, `Show all ${all.length}`) : null,
       ),
       h(
         "div",
@@ -1168,7 +1154,7 @@ export class TasklingPage {
         h(
           "table",
           {},
-          h("thead", {}, h("tr", {}, h("th", {}, "Started"), h("th", {}, "Version"), h("th", {}, "Result"), h("th", {}, "Clean"), h("th", {}, "Went to"), h("th", { class: "num" }, "Time"), h("th", { class: "num", title: "At API prices, as Claude Code counted it" }, "Cost"), h("th", {}))),
+          h("thead", {}, h("tr", {}, h("th", {}, "Started"), h("th", {}, "Result"), h("th", {}, "Output"), h("th", { class: "num" }, "Time"), costs ? h("th", { class: "num" }, "API cost") : null, h("th", {}))),
           h(
             "tbody",
             {},
@@ -1176,10 +1162,8 @@ export class TasklingPage {
               h(
                 "tr",
                 {},
-                h("td", { class: "c2" }, ago(r.started_ms)),
-                h("td", { class: "mono" }, `v${r.version}`),
-                h("td", { class: r.result === "published" ? "ok" : r.result === "failed" ? "bad" : "" }, RESULT[r.result], r.started_by !== "manual" ? h("span", { class: "c3" }, ` · ${STARTED[r.started_by]}`) : null),
-                h("td", { class: r.clean ? "ok" : "c3", title: r.unclean?.map((u) => UNCLEAN[u]).join(", ") || false }, r.clean === undefined ? "—" : r.clean ? "✓ Clean" : UNCLEAN[r.unclean?.[0] ?? "not_published"]),
+                h("td", { class: "c2" }, ago(r.started_ms), mark(r.started_by !== "manual" && STARTED[r.started_by]), mark(r.version !== t.version && `v${r.version}`)),
+                h("td", { class: r.result === "failed" ? "bad" : "" }, resultText(r.result, t.place), mark(why(r))),
                 h(
                   "td",
                   { class: "mono" },
@@ -1191,16 +1175,16 @@ export class TasklingPage {
                       : (r.published?.to ?? r.branch),
                 ),
                 h("td", { class: "mono num" }, duration(r.started_ms, r.ended_ms)),
-                h("td", { class: "mono num" }, r.cost_usd === undefined ? "—" : dollars(r.cost_usd)),
+                costs ? h("td", { class: "mono num" }, r.cost_usd === undefined ? "—" : dollars(r.cost_usd)) : null,
                 h(
                   "td",
                   { class: "act" },
                   r.started_by === "replay" && r.result !== "running" && r.result !== "failed"
-                    ? h("button", { class: "btn", type: "button", "data-compare": r.id, disabled: this.mode !== "view", onclick: () => this.compare(r.id) }, "Compare")
+                    ? h("button", { class: "btn", type: "button", "data-compare": r.id, onclick: () => this.compare(r.id) }, "Compare")
                     : null,
                   // A finished run you corrected: what you changed can become the recipe's.
                   r.session && r.unclean?.some((u) => CORRECTED.includes(u))
-                    ? h("button", { class: "btn", type: "button", "data-teach": r.id, disabled: this.mode !== "view", onclick: () => this.teach(r.session!) }, "Teach")
+                    ? h("button", { class: "link", type: "button", "data-teach": r.id, onclick: () => this.teach(r.session!) }, "Suggest change")
                     : null,
                 ),
               ),
@@ -1232,14 +1216,7 @@ export class TasklingPage {
   private runView(t: Taskling): Child[] {
     const form = this.runForm;
     const folder = t.place === "folder";
-    const field = (label: string, id: string, value: string, placeholder: string, set: (v: string) => void, hint = "") =>
-      h(
-        "label",
-        { class: "fld" },
-        h("span", { class: "c3" }, label),
-        Object.assign(h("input", { type: "text", id, placeholder, spellcheck: "false", oninput: (e) => set((e.target as HTMLInputElement).value) }), { value }),
-        hint ? h("span", { class: "c3 small" }, hint) : null,
-      );
+    const field = (label: string, id: string, value: string, placeholder: string, set: (v: string) => void) => formRow(label, id, box(id, value, placeholder, set));
     const start = () => {
       if (this.starting) return; // a double click starts one run
       this.starting = true;
@@ -1267,49 +1244,36 @@ export class TasklingPage {
           this.render();
         });
     };
+    const note = h("textarea", { id: "run-note", rows: "2", maxlength: String(NOTE_MAX), placeholder: "Optional. Added to the recipe for this run.", oninput: (e) => (form.note = (e.target as HTMLTextAreaElement).value) }) as HTMLTextAreaElement;
+    note.value = form.note;
     return [
       h(
-        "div",
-        { class: "fld" },
-        h("h2", {}, "Run"),
+        "p",
+        { class: "flat c2 say" },
         folder
-          ? h(
-              "p",
-              {},
-              `Runs in a new terminal, in the folder below. Each run writes in a new folder of its own there, like ${t.name}-${stamp(new Date())}, and asks you before editing files anywhere else. The first time, Claude Code asks whether you trust the folder.`,
-            )
+          ? `Writes to a new folder inside the one below, like ${t.name}-${stamp(new Date())}. Changing files elsewhere asks first. Claude Code asks once whether you trust the folder.`
           : form.replay
-            ? h("p", {}, "Runs in its own worktree, in a new terminal. Nothing is published. When it's done, its page compares what it did with what your session did.")
-            : h(
-              "p",
-              {},
-              `Runs in its own worktree and branch, in a new terminal. Tasklings publishes its work only after you approve the commit, ${t.publish === "branch" ? "straight onto the branch it started from" : "as a draft pull request"}.`,
-            ),
+            ? "Works in its own worktree and publishes nothing. Afterwards you can compare what it changed with what your session did."
+            : `Works in its own worktree and branch. ${t.publish === "branch" ? "It pushes to the starting branch" : "It opens a draft pull request"} only after you approve.`,
       ),
       t.tools.browser?.sites.length
-        ? h("p", { class: "flat c2", id: "run-browser" }, `Uses your Chrome on ${t.tools.browser.sites.join(", ")}: keep Chrome open with Claude in Chrome connected, and stay nearby, as it may ask you things.`)
+        ? h("p", { class: "flat c2 say", id: "run-browser" }, `Needs Chrome open with Claude in Chrome connected, for ${t.tools.browser.sites.join(", ")}. It may stop to ask you.`)
         : null,
-      folder || !this.got?.source ? null : this.startFrom(t.name),
-      folder
-        ? field("Folder", "run-folder", form.repo, "/path/to/a/folder", (v) => (form.repo = v))
-        : form.replay
-          ? null
-          : field("Repository folder", "run-repo", form.repo, "/path/to/your/repo", (v) => (form.repo = v)),
-      folder || form.replay ? null : field("Start from branch", "run-base", form.base, "the repository's current branch", (v) => (form.base = v)),
-      ...(t.inputs ?? []).map((input) =>
-        // Its hint can be a sentence: under the box, where it wraps.
-        field(input.name, `run-input-${input.name}`, form.inputs[input.name] ?? "", "", (v) => (form.inputs[input.name] = v), inputHint(input)),
-      ),
-      form.replay ? null : (() => {
-        const note = h("textarea", { id: "run-note", rows: "3", maxlength: String(NOTE_MAX), placeholder: "Optional. Why you're running it, or anything to do differently this time.", oninput: (e) => (form.note = (e.target as HTMLTextAreaElement).value) }) as HTMLTextAreaElement;
-        note.value = form.note;
-        return h("label", { class: "fld" }, h("span", { class: "c3" }, "Note for this run"), note, h("span", { class: "c3 small" }, "Added to what Claude reads after the recipe."));
-      })(),
       h(
         "div",
-        { class: "pfoot" },
-        h("span", { class: "grow" }),
-        h("button", { class: "btn", type: "button", onclick: () => ((this.mode = "view"), (this.error = null), this.render()) }, "Cancel"),
+        { class: "form" },
+        folder || !this.got?.source ? null : this.startFrom(t.name),
+        folder
+          ? field("Folder", "run-folder", form.repo, "/path/to/a/folder", (v) => (form.repo = v))
+          : form.replay
+            ? null
+            : field("Repository", "run-repo", form.repo, "/path/to/your/repo", (v) => (form.repo = v)),
+        folder || form.replay ? null : field("Starting branch", "run-base", form.base, "The one checked out there", (v) => (form.base = v)),
+        ...(t.inputs ?? []).map((input) => inputRow(input, `run-input-${input.name}`, form.inputs)),
+        form.replay ? null : formRow("Note", "run-note", note),
+      ),
+      this.footer(
+        null,
         h("button", { class: "btn primary", type: "button", id: "start-run", disabled: this.starting || (form.replay && !(this.origin && "start" in this.origin)), onclick: start }, this.starting ? "Starting…" : form.replay ? "Start replay" : "Start run"),
       ),
     ];
@@ -1333,24 +1297,22 @@ export class TasklingPage {
     const option = (replay: boolean, id: string, label: string) =>
       h("label", { class: "check" }, h("input", { type: "radio", name: "run-from", id, checked: form.replay === replay, onchange: () => pick(replay) }), label);
     const o = this.origin;
-    return h(
-      "div",
-      { class: "fld", role: "radiogroup", "aria-label": "Start from" },
-      h("span", { class: "c3" }, "Start from"),
-      option(false, "from-branch", "A branch, as it is now"),
-      option(true, "from-session", "Where your session started, to compare the two"),
+    return formRow(
+      "Start from",
+      null,
+      h("div", { class: "opts", role: "radiogroup", "aria-label": "Start from" }, option(false, "from-branch", "A branch"), option(true, "from-session", "The commit your session started from (replay)")),
       !form.replay
         ? null
         : !o
           ? h("p", { class: "c3 small" }, "Finding the commit…")
           : "problem" in o
-            ? h("p", { class: "note bad", role: "alert" }, `Can't replay it: ${o.problem}.`)
+            ? h("p", { class: "note bad", role: "alert" }, `Can't replay: ${o.problem}.`)
             : h(
                 "p",
                 { class: "c2 small", id: "origin" },
                 h("code", {}, o.start.slice(0, 7)),
-                ` “${o.subject}” in ${o.repo}, ${ago(o.started_ms)}. Changes you hadn't committed then aren't included.`,
-                o.committed ? null : " Your session committed nothing, so you'll only see what the replay did.",
+                ` “${o.subject}” in ${o.repo}, ${ago(o.started_ms)}. Uncommitted changes from then aren't included.`,
+                o.committed ? null : " Your session committed nothing, so only the replay's changes will show.",
               ),
     );
   }
@@ -1376,18 +1338,17 @@ export class TasklingPage {
   private compareView(): Child[] {
     const got = this.compared?.got;
     const back = h("div", { class: "pfoot" }, h("span", { class: "grow" }), h("button", { class: "btn", type: "button", id: "compare-close", onclick: () => ((this.mode = "view"), this.render()) }, "Close"));
-    if (!got) return [h("h2", {}, "Replay and session"), h("p", { class: "c3" }, "Comparing…"), back];
+    if (!got) return [h("p", { class: "flat c3" }, "Comparing…"), back];
     const theirs = got.session?.files ?? [];
     const files = [...new Set([...theirs, ...got.replay.files])].sort();
-    const mark = (there: boolean) => h("td", { class: there ? "ok" : "c3" }, there ? "Changed" : "—");
+    const mark = (there: boolean) => h("td", { class: there ? "" : "c3" }, there ? "Changed" : "—");
     const same = got.session !== null && got.patch === "";
     return [
       h(
         "section",
         { id: "compare" },
-        h("h2", {}, "Replay and session"),
-        h("p", { class: "flat c2" }, "Both started from ", h("code", {}, got.start.slice(0, 7)), ` “${got.subject}”.`),
-        got.replay.uncommitted ? h("p", { class: "note" }, "The replay left changes it didn't commit; they aren't counted here.") : null,
+        h("p", { class: "flat c2" }, "Both start from ", h("code", {}, got.start.slice(0, 7)), ` “${got.subject}”.`),
+        got.replay.uncommitted ? h("p", { class: "note" }, "Uncommitted changes in the replay aren't included.") : null,
         files.length
           ? h(
               "div",
@@ -1403,16 +1364,16 @@ export class TasklingPage {
       ),
       same
         ? files.length
-          ? h("p", { class: "flat ok", id: "compare-same" }, "They ended with exactly the same files.")
+          ? h("p", { class: "flat ok", id: "compare-same" }, "Both ended with the same files.")
           : null
         : got.patch === ""
           ? null
           : h(
               "section",
               {},
-              h("h2", {}, got.session ? "Where they differ" : "What the replay changed"),
-              got.session ? h("p", { class: "flat c2" }, "Lines marked − are only in your session's result, + only in the replay's. Different wording can be fine; a missing file or step usually isn't.") : null,
-              h("pre", { class: "diff whole" }, ...patchLines(got.patch), got.truncated ? "\n… (cut short)" : ""),
+              h("h2", {}, got.session ? "Differences" : "Replay changes"),
+              got.session ? h("p", { class: "flat c2" }, "− only in your session, + only in the replay") : null,
+              h("pre", { class: "diff" }, ...patchLines(got.patch), got.truncated ? "\n… (cut short)" : ""),
             ),
       back,
     ];
@@ -1425,6 +1386,7 @@ export class TasklingPage {
   }
 
   private editView(t: Taskling): Child[] {
+    // Only steps are numbered: the order of the rest means nothing.
     const list = (items: string[], label: string, prose = false) =>
       h(
         "div",
@@ -1435,9 +1397,8 @@ export class TasklingPage {
           const input = prose ? paragraph(text, name, (typed) => (items[i] = typed)) : line();
           return h(
             "div",
-            { class: "rstep" },
-            h("span", { class: "n" }, String(i + 1)),
-            h("span", {}),
+            { class: `rstep edit${label === "step" ? "" : " bare"}` },
+            label === "step" ? h("span", { class: "n" }, String(i + 1)) : null,
             input,
             h("button", { class: "icon", type: "button", "aria-label": `Remove ${label} ${i + 1}`, onclick: () => (items.splice(i, 1), this.render()) }, "×"),
           );
@@ -1470,38 +1431,40 @@ export class TasklingPage {
         if (saved.export_error) this.warning = saved.export_error;
       });
     return [
-      h("div", { class: "fld" }, h("h2", {}, "Steps"), h("p", {}, "Saving makes a new version; the old one is kept."), list(this.draft.steps, "step", true)),
+      h("div", { class: "fld" }, h("h2", {}, "Steps"), list(this.draft.steps, "step", true)),
       h("div", { class: "fld" }, h("h2", {}, "Rules"), list(this.draft.rules, "rule", true)),
       h("div", { class: "fld" }, h("h2", {}, "Done when"), done),
-      h("div", { class: "fld" }, h("h2", {}, "Model"), h("p", {}, "What its runs use. A smaller one costs less; check that it still does the job."), model),
-      t.place === "folder"
-        ? null
-        : h(
-            "div",
-            { class: "fld" },
-            h("h2", {}, "Publishes"),
-            h("p", {}, "What happens to work you approve in a run."),
-            h(
-              "div",
-              { class: "opts", role: "radiogroup", "aria-label": "Publishes" },
-              ...(Object.keys(PUBLISH) as Publish[]).map((mode) =>
-                h(
-                  "label",
-                  {},
-                  Object.assign(h("input", { type: "radio", name: "publish", value: mode, onchange: () => (this.draft.publish = mode) }), {
-                    checked: this.draft.publish === mode,
-                  }),
-                  h("span", {}, PUBLISH[mode]),
+      h(
+        "div",
+        { class: "form" },
+        formRow("Model", "edit-model", model),
+        t.place === "folder"
+          ? null
+          : formRow(
+              "Publishes",
+              null,
+              h(
+                "div",
+                { class: "opts", role: "radiogroup", "aria-label": "Publishes" },
+                ...(Object.keys(PUBLISH) as Publish[]).map((mode) =>
+                  h(
+                    "label",
+                    {},
+                    Object.assign(h("input", { type: "radio", name: "publish", value: mode, onchange: () => (this.draft.publish = mode) }), {
+                      checked: this.draft.publish === mode,
+                    }),
+                    h("span", {}, PUBLISH[mode]),
+                  ),
                 ),
               ),
             ),
-          ),
+      ),
       t.tools.connectors?.length
         ? h(
             "div",
             { class: "fld", id: "edit-connectors" },
-            h("h2", {}, "Your connectors"),
-            h("p", {}, "What its runs may read without asking."),
+            h("h2", {}, "Connectors"),
+            h("p", {}, "Runs read these without asking."),
             h(
               "div",
               { class: "opts" },
@@ -1526,34 +1489,12 @@ export class TasklingPage {
       h(
         "div",
         { class: "fld", id: "edit-browser" },
-        h("h2", {}, "Your browser"),
-        h("p", {}, "Sites its runs may use in your Chrome, through Claude in Chrome. Reading pages there doesn't ask; going anywhere else asks. With no sites, its runs get no browser."),
+        h("h2", {}, "Browser"),
+        h("p", {}, "Runs open these sites in your Chrome, signed in as you, without asking. Other sites ask. With no sites, runs get no browser."),
         list(this.draft.sites, "site"),
-        h(
-          "div",
-          { class: "opts", role: "radiogroup", "aria-label": "Clicks, typing and scripts" },
-          ...(
-            [
-              ["ask", "Ask before clicks, typing and scripts"],
-              ["allow", "Allow clicks, typing and scripts on these sites"],
-            ] as const
-          ).map(([value, label]) =>
-            h(
-              "label",
-              {},
-              Object.assign(h("input", { type: "radio", name: "browser-actions", value, onchange: () => (this.draft.actions = value) }), { checked: this.draft.actions === value }),
-              h("span", {}, label),
-            ),
-          ),
-        ),
+        browserChoice(this.draft.actions, (value) => (this.draft.actions = value)),
       ),
-      h(
-        "div",
-        { class: "pfoot" },
-        h("span", { class: "grow" }),
-        h("button", { class: "btn", type: "button", onclick: () => ((this.mode = "view"), (this.error = null), this.render()) }, "Cancel"),
-        h("button", { class: "btn primary", type: "button", id: "save", onclick: () => void save() }, "Save"),
-      ),
+      this.footer(h("span", { class: "note" }, `Saves as version ${t.version + 1}.`), h("button", { class: "btn primary", type: "button", id: "save", onclick: () => void save() }, "Save")),
     ];
   }
 
@@ -1564,15 +1505,9 @@ export class TasklingPage {
         "div",
         { class: "look" },
         h("div", { class: "stage" }, svg(drawn(look))),
-        h("div", { class: "picks" }, ...lookPicks(look, (next) => ((this.look = next), this.render())), h("p", { class: "c3" }, "Only the look changes.")),
+        h("div", { class: "picks" }, ...lookPicks(look, (next) => ((this.look = next), this.render()))),
       ),
-      h(
-        "div",
-        { class: "pfoot" },
-        h("span", { class: "grow" }),
-        h("button", { class: "btn", type: "button", onclick: () => ((this.mode = "view"), this.render()) }, "Cancel"),
-        h("button", { class: "btn primary", type: "button", id: "save-look", onclick: () => void this.act(async () => void (await this.daemon.call("taskling.look", { name: t.name, look }))) }, "Save look"),
-      ),
+      this.footer(null, h("button", { class: "btn primary", type: "button", id: "save-look", onclick: () => void this.act(async () => void (await this.daemon.call("taskling.look", { name: t.name, look }))) }, "Save")),
     ];
   }
 
@@ -1608,7 +1543,7 @@ export class TasklingPage {
         type: "text",
         id: "share-repo",
         "aria-label": "Repository",
-        placeholder: "Repository, e.g. ~/code/project",
+        placeholder: "~/code/project",
         spellcheck: "false",
         // Another place: what's shown below no longer says what would be written.
         oninput: (e) => {
@@ -1625,9 +1560,8 @@ export class TasklingPage {
       h(
         "div",
         { class: "fld" },
-        h("h2", {}, "Share through a repository"),
-        h("p", {}, "Writes the recipe into the repository for you to commit. Its schedule, its runs and the session it came from stay here."),
-        h("div", { class: "newterm wide" }, input, h("button", { class: "btn", type: "button", id: "share-look", onclick: () => void look() }, "Show the file")),
+        h("p", {}, "Writes the recipe into a repository for you to commit. Its schedule, runs and source session aren't included."),
+        h("div", { class: "newterm wide" }, input, h("button", { class: "btn", type: "button", id: "share-look", onclick: () => void look() }, "Preview")),
       ),
       preview
         ? h(
@@ -1635,18 +1569,12 @@ export class TasklingPage {
             { class: "fld", id: "share-preview" },
             h("p", { class: "mono c3 fpath" }, preview.path),
             preview.ignored ? h("p", { class: "flat warn", id: "share-ignored" }, "Git ignores this file here, so committing won't include it. Add it with ", h("span", { class: "mono" }, "git add -f"), ", or change the ignore rule.") : null,
-            preview.personal.length ? h("p", { class: "flat warn", id: "share-personal" }, "It names your home folder, which others will see and won't have: ", h("span", { class: "mono" }, preview.personal.map((l) => l.trim()).join(" ")), " Edit the recipe first if that matters.") : null,
-            preview.same ? h("p", { class: "flat c2" }, "That file already has this recipe.") : preview.replaces !== null ? h("p", { class: "flat c2" }, "It replaces the file there now:") : null,
+            preview.personal.length ? h("p", { class: "flat warn", id: "share-personal" }, "Contains paths in your home folder, which others will see and won't have: ", h("span", { class: "mono" }, preview.personal.map((l) => l.trim()).join(" "))) : null,
+            preview.same ? h("p", { class: "flat c2" }, "Already up to date.") : preview.replaces !== null ? h("p", { class: "flat c2" }, "Replaces the file that's there:") : null,
             preview.replaces !== null ? diffBlock(preview.replaces.trimEnd().split("\n"), preview.text.trimEnd().split("\n")) : h("pre", { class: "code" }, preview.text),
           )
         : null,
-      h(
-        "div",
-        { class: "pfoot" },
-        h("span", { class: "grow" }),
-        h("button", { class: "btn", type: "button", onclick: () => ((this.mode = "view"), (this.error = null), this.render()) }, "Cancel"),
-        h("button", { class: "btn primary", type: "button", id: "share-write", disabled: !preview || preview.same, onclick: () => this.share.preview && write(this.share.preview) }, "Write the file"),
-      ),
+      this.footer(null, h("button", { class: "btn primary", type: "button", id: "share-write", disabled: !preview || preview.same, onclick: () => this.share.preview && write(this.share.preview) }, "Write file")),
     ];
   }
 
@@ -1662,11 +1590,11 @@ export class TasklingPage {
         "div",
         { class: "fld confirm", role: "alertdialog", "aria-label": `Remove ${t.name}` },
         h("h2", {}, `Remove ${t.name}?`),
-        h("p", {}, "Deletes its spec, versions and the skill files Tasklings made. Your own skills are untouched."),
+        h("p", {}, REMOVES),
         h(
           "div",
           { class: "range" },
-          h("button", { class: "btn", type: "button", onclick: () => ((this.mode = "view"), this.render()) }, "Keep it"),
+          h("button", { class: "btn", type: "button", onclick: () => ((this.mode = "view"), this.render()) }, "Cancel"),
           h("button", { class: "btn danger", type: "button", id: "confirm-remove", onclick: remove }, "Remove"),
         ),
       ),
