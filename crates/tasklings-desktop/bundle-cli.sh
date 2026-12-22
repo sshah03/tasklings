@@ -9,4 +9,4 @@ cd "$(dirname "$0")"
 cargo build --release -p tasklings
 triple=$(rustc -vV | sed -n 's/^host: //p')
 mkdir -p binaries
-cp ../../target/release/tasklings "binaries/tasklings-$triple"
+cp "${CARGO_TARGET_DIR:-../../target}/release/tasklings" "binaries/tasklings-$triple"

@@ -8,7 +8,7 @@
 
 use std::ffi::OsString;
 use std::io::{Read, Write};
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
@@ -56,7 +56,8 @@ pub struct Shared {
 
 /// Where the web client's files are: `$TASKLINGS_WEB_DIR`; else, inside the
 /// desktop app, `Contents/Resources/web` (the bundle puts this binary in
-/// `Contents/MacOS`); else the source tree's `web/`.
+/// `Contents/MacOS`); else the source tree's `web/`, which a build for
+/// download leaves out: it would be a path on the Mac that built it.
 pub fn web_dir() -> PathBuf {
     if let Some(dir) = std::env::var_os("TASKLINGS_WEB_DIR").filter(|d| !d.is_empty()) {
         return PathBuf::from(dir);
@@ -65,10 +66,19 @@ pub fn web_dir() -> PathBuf {
     let bundled = std::env::current_exe()
         .and_then(std::fs::canonicalize)
         .ok()
-        .and_then(|exe| Some(exe.parent()?.parent()?.join("Resources/web")))
-        .filter(|dir| dir.join("index.html").is_file());
-    bundled.unwrap_or_else(|| Path::new(env!("CARGO_MANIFEST_DIR")).join("../../web"))
+        .and_then(|exe| Some(exe.parent()?.parent()?.join("Resources/web")));
+    match (bundled, SOURCE_WEB) {
+        (Some(dir), None) => dir,
+        (Some(dir), _) if dir.join("index.html").is_file() => dir,
+        (_, source) => PathBuf::from(source.unwrap_or("web")),
+    }
 }
+
+/// `release.sh` sets `TASKLINGS_FOR_DOWNLOAD`.
+const SOURCE_WEB: Option<&str> = match option_env!("TASKLINGS_FOR_DOWNLOAD") {
+    Some(_) => None,
+    None => Some(concat!(env!("CARGO_MANIFEST_DIR"), "/../../web")),
+};
 
 pub fn router(shared: Arc<Shared>) -> Router {
     Router::new()
