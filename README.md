@@ -39,7 +39,19 @@ Work with Claude Code in Tasklings' terminals as usual. When a session does some
 
 ## Install
 
-Tasklings builds from source on macOS. You need Apple's Command Line Tools (`xcode-select --install`), [Rust](https://rustup.rs) (rustup picks the pinned version), Node, tmux, git, and [Claude Code](https://claude.com/product/claude-code), signed in. [GitHub CLI](https://cli.github.com) is optional, for pull requests.
+You need a Mac, [Claude Code](https://claude.com/product/claude-code) (signed in), git, and tmux (`brew install tmux`). [GitHub CLI](https://cli.github.com) is optional, for pull requests.
+
+### Download the beta
+
+For Macs with Apple silicon. It isn't signed with an Apple developer account yet, so macOS blocks it the first time.
+
+1. Download the zip from [Releases](https://github.com/sshah03/tasklings/releases), unzip it, and drag Tasklings to your Applications folder in Finder.
+2. Open it, and click **Done** on the message from macOS.
+3. In System Settings > Privacy & Security, scroll down to Security and click **Open Anyway**.
+
+### Build from source
+
+You also need Apple's Command Line Tools (`xcode-select --install`), [Rust](https://rustup.rs) (rustup picks the pinned version), and Node.
 
 ```bash
 git clone https://github.com/sshah03/tasklings && cd tasklings
@@ -58,7 +70,7 @@ cd crates/tasklings-desktop && cargo tauri build --config tauri.bundle.json
 
 ## Status
 
-Early, and in active development. Currently requires building from source.
+Early beta, and in active development.
 
 - Recipes and the files in `~/.tasklings` may change between versions, with no migration yet.
 - A run works with your own Claude Code login, git credentials and network access. Tasklings asks before risky commands and publishes only what you approve, but that's a check on a mistaken agent, not a sandbox. Watch early runs.
