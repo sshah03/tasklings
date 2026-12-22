@@ -918,13 +918,8 @@ pub fn start(state: &mut State, name: &str, start: Start<'_>) -> Result<Value, E
             )));
         }
     };
-    let repo = Path::new(repo);
-    if !repo.is_absolute() || !repo.is_dir() {
-        return Err(invalid(format!(
-            "`repo` must be an existing absolute directory, not {}",
-            repo.display()
-        )));
-    }
+    let repo = &super::sessions::typed_path(&state.home, repo);
+    existing_folder(repo)?;
     let top = git::run(repo, &["rev-parse", "--show-toplevel"])
         .map_err(|_| invalid(format!("{} isn't in a git repository", repo.display())))?;
     let top = PathBuf::from(top);
@@ -1104,6 +1099,23 @@ fn starting_point(
     Ok((base, base_oid, remote))
 }
 
+/// Refuses a path that isn't a full path to a folder that's there.
+fn existing_folder(path: &Path) -> Result<(), ErrorKind> {
+    if path.as_os_str().is_empty() {
+        return Err(invalid("give a folder to run in"));
+    }
+    if !path.is_absolute() {
+        return Err(invalid(format!(
+            "give the full path, starting with / or ~/, not {}",
+            path.display()
+        )));
+    }
+    if !path.is_dir() {
+        return Err(invalid(format!("there's no folder at {}", path.display())));
+    }
+    Ok(())
+}
+
 /// The folder a folder run works in, canonical: an existing absolute
 /// directory of the user's, not Tasklings' own.
 pub(super) fn user_folder(
@@ -1111,12 +1123,8 @@ pub(super) fn user_folder(
     taskling: &Taskling,
     folder: &str,
 ) -> Result<PathBuf, ErrorKind> {
-    let given = Path::new(folder);
-    if !given.is_absolute() || !given.is_dir() {
-        return Err(invalid(format!(
-            "`folder` must be an existing absolute directory, not {folder}"
-        )));
-    }
+    let given = &super::sessions::typed_path(&state.home, folder);
+    existing_folder(given)?;
     let folder = fs::canonicalize(given).map_err(|e| failed(e.into()))?;
     let base = fs::canonicalize(&state.base).map_err(|e| failed(e.into()))?;
     let worktrees = store::worktrees_dir(&base);
@@ -1785,7 +1793,7 @@ pub(super) fn unattended_blocker(state: &State, root: &Path) -> anyhow::Result<O
     }
     if !trusted(&store::claude_global_config_path(&state.home), root)? {
         return Ok(Some(format!(
-            "Claude Code would ask whether to trust {}, and nobody would be there to answer: run it there by hand once and answer yes",
+            "Claude Code doesn't trust {} yet; open a terminal there, answer its question, then try again",
             root.display()
         )));
     }
@@ -2955,7 +2963,7 @@ pub fn approve(
     // than would now be sent (the range grew since) approves nothing.
     if from != c.from {
         return Err(invalid(
-            "what would be published changed since that card was shown; look at it again",
+            "what would be published changed since that card was shown; review it again",
         ));
     }
     // Nor one that showed another destination (the agent asked again under
@@ -2967,7 +2975,7 @@ pub fn approve(
     };
     if to != destination {
         return Err(invalid(format!(
-            "it would now go to {destination}, not where that card said; look at it again"
+            "it would now go to {destination}, not where that card said; review it again"
         )));
     }
     if c.branch != run.branch {

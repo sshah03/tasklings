@@ -30,13 +30,17 @@ pub struct Seen {
     traces: BTreeMap<String, u64>,
 }
 
+/// A path as people type it: `~` is the user's home.
+pub(super) fn typed_path(home: &Path, given: &str) -> PathBuf {
+    match given.trim().strip_prefix('~') {
+        Some("") => home.to_owned(),
+        Some(rest) if rest.starts_with('/') => home.join(rest.trim_start_matches('/')),
+        _ => PathBuf::from(given.trim()),
+    }
+}
+
 pub fn open(state: &mut State, cwd: &str, args: &[String]) -> Result<Value, ErrorKind> {
-    // `~` is the user's home, as people type it.
-    let cwd = match cwd.strip_prefix('~') {
-        Some("") => state.home.clone(),
-        Some(rest) if rest.starts_with('/') => state.home.join(rest.trim_start_matches('/')),
-        _ => PathBuf::from(cwd),
-    };
+    let cwd = typed_path(&state.home, cwd);
     if !cwd.is_absolute() {
         return Err(ErrorKind::InvalidParams(format!(
             "`cwd` must be a full path (starting with / or ~/), not {}",

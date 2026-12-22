@@ -215,7 +215,7 @@ label.fld { display: grid; gap: 4px; }
 #result .files .link[aria-current="true"] { font-weight: 600; }
 #result .files ul { margin: 4px 0 0; font-size: 12px; }
 #result .where { margin-top: 8px; }
-#result .where summary { cursor: default; font-size: 12px; }
+#result .where summary { font-size: 12px; }
 #result .where p { margin-top: 4px; font-size: 12px; overflow-wrap: anywhere; }
 @media (max-width: 700px) {
   #result, #result.open { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; overflow: auto; }
@@ -228,6 +228,7 @@ label.fld { display: grid; gap: 4px; }
 #terminal .xterm { position: absolute; inset: 0; padding: 8px; }
 #notice { margin: 24px; color: var(--text-2); }
 #notice + .after { margin: 0 24px; }
+.detail #notice { margin: 0; overflow-wrap: anywhere; }
 #teach-offer { flex: none; padding: 14px 24px 16px; border-bottom: 1px solid var(--line); }
 #teach-offer h2 { margin: 0 0 6px; font-size: 13px; font-weight: 600; }
 #teach-offer ul { margin: 0 0 8px; padding-left: 18px; max-width: 80ch; }
@@ -276,6 +277,9 @@ label.fld { display: grid; gap: 4px; }
 .pfoot .note.warn { color: var(--warn); }
 /* In a page, its buttons line up with the fields above. */
 .detail .pfoot { padding: 12px 0 0; }
+/* What went wrong has the line above the buttons: they stay where they were. */
+#teach-picker .pfoot { margin-top: 20px; }
+.pfoot p.note { flex-basis: 100%; margin: 0; }
 .fld h2, .q h2 { font-size: 13px; font-weight: 600; margin: 0 0 4px; }
 .fld p, .q p { margin: 0 0 8px; color: var(--text-2); font-size: 12px; }
 textarea, input[type="text"], input[type="number"], input[type="date"], input[type="time"] {
@@ -331,7 +335,7 @@ select { font: inherit; color: var(--text); background: var(--raised); border: 1
 .tiles button .mascot { width: 30px; height: 36px; }
 .tiles button[aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
 .sw { display: flex; flex-wrap: wrap; gap: 4px; }
-.sw button { width: 22px; height: 22px; border-radius: 4px; border: 1px solid rgba(0, 0, 0, 0.2); padding: 0; }
+.sw button { width: 22px; height: 22px; border-radius: 4px; border: 1px solid var(--line-2); padding: 0; }
 .sw button[aria-pressed="true"] { outline: 2px solid var(--accent); outline-offset: 1px; }
 .sw button[disabled] { opacity: 0.25; cursor: not-allowed; }
 .seg { display: inline-flex; border: 1px solid var(--line-2); border-radius: 4px; overflow: hidden; }
@@ -358,8 +362,7 @@ select { font: inherit; color: var(--text); background: var(--raised); border: 1
 .pop { animation: pop 0.4s cubic-bezier(0.2, 1.3, 0.4, 1) 1; transform-origin: 50% 90%; }
 @keyframes pop { from { transform: scale(0.85) translateY(6%); } to { transform: none; } }
 @media (prefers-reduced-motion: reduce) { .wob, .pop { animation: none; } }
-.changes summary { cursor: pointer; }
-.changes ul { margin-top: 6px; }
+.changes ul { margin-top: 8px; display: grid; gap: 6px; }
 .flow { display: contents; }
 
 .mini .mascot { width: 24px; height: 28px; }
@@ -391,6 +394,11 @@ select { font: inherit; color: var(--text); background: var(--raised); border: 1
 /* What's rarely read: one row each until opened. */
 .folds { border-top: 1px solid var(--line); }
 .fold { border-bottom: 1px solid var(--line); }
+/* Smaller things that open: the same mark as a fold's. */
+:is(.changes, .fine, .where, #checkpoint details, #tools > details) > summary { list-style: none; cursor: pointer; }
+:is(.changes, .fine, .where, #checkpoint details, #tools > details) > summary::-webkit-details-marker { display: none; }
+:is(.changes, .fine, .where, #checkpoint details, #tools > details) > summary::before { content: ""; display: inline-block; width: 5px; height: 5px; margin: 0 9px 2px 2px; border: solid var(--text-3); border-width: 0 1.3px 1.3px 0; transform: rotate(-45deg); }
+:is(.changes, .fine, .where, #checkpoint details, #tools > details)[open] > summary::before { transform: translateY(-2px) rotate(45deg); }
 .fold > summary { display: flex; align-items: baseline; gap: 12px; padding: 7px 0; cursor: pointer; list-style: none; }
 .fold > summary::-webkit-details-marker { display: none; }
 .fold > summary::before { content: ""; flex: none; align-self: center; width: 5px; height: 5px; margin: 0 1px 0 2px; border: solid var(--text-3); border-width: 0 1.3px 1.3px 0; transform: rotate(-45deg); }
@@ -473,7 +481,7 @@ tr.click:hover .btn.rowact, tr.click:focus-within .btn.rowact { opacity: 1; }
 p.lede { margin: -4px 0 8px; }
 .outside-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 8px; }
 .outside-head h2 { margin: 0; }
-.fpath { margin: 0 0 6px; word-break: break-all; }
+.fpath { margin: 0 0 6px; overflow-wrap: anywhere; }
 pre.code { margin: 0 0 10px; background: var(--term); color: var(--term-fg); border-radius: 6px; padding: 12px 14px; font: 12px/1.6 var(--mono); overflow: auto; max-height: 360px; white-space: pre; }
 .confirm-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 0 0 10px; }
 .dhead .note { margin: 6px 0 0; font-size: 12px; }
@@ -489,6 +497,10 @@ body.no-mascots .m .mascot { display: none; }
 body.no-mascots .m { display: grid; place-items: center; }
 body.no-mascots .m::before { content: ""; width: 10px; height: 10px; border-radius: 50%; background: var(--dot); }
 body.no-mascots .m.mini { width: 20px; height: 24px; }
+/* Beside a heading the dot would only take up room. */
+body.no-mascots .dhead .m { display: none; }
+body.no-mascots .dhead:has(> .m) { grid-template-columns: minmax(0, 1fr) auto; }
+@media (max-width: 860px) { body.no-mascots .dhead .acts { grid-column: 1; } }
 body.no-mascots .m.big { width: 56px; height: 67px; }
 body.no-mascots .m.big::before { width: 24px; height: 24px; }
 

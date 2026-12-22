@@ -8,7 +8,7 @@ import { drawn, defaultLook } from "../common/mascot.js";
 import type { Look } from "../common/mascot.js";
 import type { Answer, Change, Draft, Hatch, SessionDetail, SessionEntry } from "../common/protocol.js";
 import type { Daemon } from "../rpc.js";
-import { h, paragraph, svg } from "./elements.js";
+import { h, paragraph, svg, sentence } from "./elements.js";
 import type { Child } from "./elements.js";
 import { dollars } from "./home.js";
 import { lookPicks } from "./look.js";
@@ -415,8 +415,8 @@ export class HatchFlow {
             { class: "note", id: "imported-note" },
             `${
               this.detail.imported.from === "codex"
-                ? `Imported from Codex (v${this.detail.imported.version}). What it asked you, and what you declined, isn't known. The taskling will run on Claude Code.`
-                : `Imported from Claude Code (v${this.detail.imported.version}). What it asked you isn't known.`
+                ? `Imported from Codex (v${this.detail.imported.version}). Its permission prompts, and what you declined, weren't recorded. The taskling will run on Claude Code.`
+                : `Imported from Claude Code (v${this.detail.imported.version}). Its permission prompts weren't recorded.`
             }${
               this.detail.imported.skipped ? ` ${this.detail.imported.skipped} records couldn't be read.` : ""
             }`,
@@ -446,7 +446,7 @@ export class HatchFlow {
         h(
           "div",
           { class: "fld" },
-          h("h2", {}, attempt?.running ? `Drafting the recipe from ${this.from === this.to ? `turn ${this.from}` : `turns ${this.from}–${this.to}`}…` : "Waiting to start…"),
+          h("h2", {}, attempt?.running ? `Drafting the recipe from ${this.from === this.to ? `turn ${this.from}` : `turns ${this.from}–${this.to}`}…` : attempt?.error ? "Couldn't draft the recipe" : "Waiting to start…"),
         ),
       ];
     }
@@ -527,7 +527,8 @@ export class HatchFlow {
   private questionsView(): Child[] {
     const attempt = this.attempt!;
     if (attempt.stage !== "interview") {
-      const what = attempt.stage === "finalizing" ? "Updating the recipe…" : "Writing questions…";
+      const updating = attempt.stage === "finalizing";
+      const what = attempt.error && attempt.running === null ? (updating ? "Couldn't update the recipe" : "Couldn't write the questions") : updating ? "Updating the recipe…" : "Writing questions…";
       return [h("div", { class: "fld" }, h("h2", {}, what))];
     }
     const questions = attempt.questions!.questions;
@@ -692,7 +693,7 @@ export class HatchFlow {
         case "steps_reordered": return `~ Steps reordered: ${c.after.join(" → ")}`;
         case "checkpoint_show_changed": return `~ Before ${c.before.join(", ")}: shows the ${c.to} instead of the ${c.from}`;
         case "done_when_changed": return `~ Done when: ${c.to}`;
-        case "step_changed": return `~ Step: ${c.to} (was: ${c.from})`;
+        case "step_changed": return `~ Step: ${c.to}`;
         case "publish_changed": return `~ Publishes: ${c.to === "branch" ? "push to the starting branch" : "draft pull request"}`;
       }
     };
@@ -701,7 +702,7 @@ export class HatchFlow {
       "details",
       { class: "fld changes" },
       h("summary", {}, `${count(changes.length, "change")} since you reviewed the recipe`),
-      h("ul", { class: "plain" }, ...changes.map((c) => h("li", {}, ...inline(line(c))))),
+      h("ul", { class: "plain" }, ...changes.map((c) => h("li", {}, ...inline(line(c)), c.kind === "step_changed" ? h("div", { class: "c3" }, "Was: ", ...inline(c.from)) : null))),
     );
   }
 
@@ -734,7 +735,7 @@ export class HatchFlow {
     const failed = attempt?.error && attempt.running === null ? attempt.error.message : null;
     const message = this.error ?? failed;
     const note = message
-      ? h("span", { class: "note bad", role: "alert" }, message)
+      ? h("span", { class: "note bad", role: "alert" }, sentence(message))
       : h("span", { class: "note" }, this.noteText());
     const buttons: Child[] = [];
     if (failed && !this.error) buttons.push(h("button", { class: "btn", type: "button", onclick: () => this.retry() }, "Try again"));

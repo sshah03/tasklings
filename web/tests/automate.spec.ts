@@ -67,7 +67,7 @@ test("a taskling with 3 clean runs can be put on a schedule and taken off it", a
   await page.locator("#plan-base").fill("main");
   // Claude Code would ask whether to trust a repository it hasn't been told to.
   await page.locator("#save-automation").click();
-  await expect(page.getByText("run it there by hand once and answer yes")).toBeVisible();
+  await expect(page.getByText("open a terminal there, answer its question")).toBeVisible();
   writeFileSync(join(home, ".claude/.claude.json"), JSON.stringify({ projects: { [realpathSync(repo)]: { hasTrustDialogAccepted: true } } }));
   await page.locator("#save-automation").click();
   await expect(page.locator("#armed-anyway")).toHaveText("Automated with fewer than 3 clean runs (0 so far).");

@@ -1532,7 +1532,7 @@ mod tests {
                             "poll_error": null,
                             "error": null,
                             "fires": [
-                                { "v": 1, "ts_ms": 1_795_131_600_000u64, "slot": { "day": 20774, "minute": 540 }, "outcome": "skipped", "why": "Claude Code would ask whether to trust /Users/me/project, and nobody would be there to answer: run it there by hand once and answer yes", "needs_you": true },
+                                { "v": 1, "ts_ms": 1_795_131_600_000u64, "slot": { "day": 20774, "minute": 540 }, "outcome": "skipped", "why": "Claude Code doesn't trust /Users/me/project yet; open a terminal there, answer its question, then try again", "needs_you": true },
                                 { "v": 1, "ts_ms": 1_795_045_200_000u64, "slot": { "day": 20773, "minute": 540 }, "outcome": "started", "run": "a5f6fcaf" },
                                 { "v": 1, "ts_ms": 1_795_040_000_000u64, "event": "me/project@9c1e2f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d0e", "pr": 7, "outcome": "skipped", "why": "your local feature isn't at the commit that failed (9c1e2f4); it runs once you pull it" },
                             ],
@@ -1824,7 +1824,7 @@ mod tests {
             { "name": t.name, "description": t.description, "version": t.version,
               "engine": t.engine, "trigger": t.trigger.kind, "place": t.place, "look": t.look,
               "paused": false,
-              "needs_you": "Claude Code would ask whether to trust /Users/me/project, and nobody would be there to answer: run it there by hand once and answer yes",
+              "needs_you": "Claude Code doesn't trust /Users/me/project yet; open a terminal there, answer its question, then try again",
               "stats": stats_sample() },
             { "name": "broken-one", "problem": "format is 2, but this version reads format 1" },
         ] })

@@ -7,7 +7,7 @@ import { defaultLook, drawn, safeLook } from "../common/mascot.js";
 import type { Look } from "../common/mascot.js";
 import type { Automation, Browser, ExportFile, Fire, SessionEntry, Loosening, Methods, Place, Publish, Section, Slot, StartedBy, Taskling, Unclean, Weekday } from "../common/protocol.js";
 import type { Daemon } from "../rpc.js";
-import { h, paragraph, patchLines, svg } from "./elements.js";
+import { h, paragraph, patchLines, svg, sentence } from "./elements.js";
 import type { Child } from "./elements.js";
 import { ago, dollars, resultText } from "./home.js";
 import { lookPicks, mascot } from "./look.js";
@@ -108,7 +108,7 @@ export function permissionsTable(t: Grants, allowed: string[], mode: string | nu
       t.place === "folder" ? null : row("Publishes", t.publish === "branch" ? "A push to the starting branch, after you approve. No pull request." : "A draft pull request, after you approve."),
       t.tools?.browser?.sites.length ? row("Browser", browserText(t.tools.browser)) : null,
       t.tools?.connectors?.length
-        ? row("Connectors", `Reads ${connectorsText(t.tools.connectors)} as you, without asking. Anything else there asks each time.`)
+        ? row("Connectors", `Reads ${connectorsText(t.tools.connectors)} as you, without asking.`)
         : null,
     ),
   );
@@ -233,7 +233,7 @@ const sectionsInProse = (list: Section[]) => {
 const PLAN_ON = [
   ["once", "Once", "If Tasklings is closed then, it runs when Tasklings next opens."],
   ["schedule", "On a schedule", "A missed time runs once when Tasklings next opens."],
-  ["ci", "When CI fails", "Checks your open pull requests every 5 minutes. Runs once per commit, if your local branch is on it."],
+  ["ci", "When CI fails", "Checks your open pull requests every 5 minutes. Runs once per failing commit, while your local branch is at that commit."],
 ] as const;
 type PlanOn = (typeof PLAN_ON)[number][0];
 /** Runs its page lists before "Show …": this week's, for a daily one. */
@@ -258,11 +258,11 @@ const STARTED: Record<StartedBy, string> = { manual: "by hand", test: "test run"
 const UNCLEAN: Record<Unclean, string> = {
   not_published: "Not published or marked done",
   stopped: "Stopped",
-  sent_back: "Sent back",
+  sent_back: "You sent it back",
   typed: "You typed in its terminal",
-  interrupted: "Interrupted",
+  interrupted: "You interrupted it",
   declined: "You declined a tool",
-  redirect: "Redirected",
+  redirect: "You redirected it",
   refused: "An action was refused",
 };
 
@@ -438,8 +438,22 @@ const TITLE: Record<Exclude<Mode, "view" | "remove">, (name: string, version: nu
   share: (n) => `Share ${n}`,
   look: () => "Change mascot",
   compare: () => "Compare the replay",
+  pick: () => "Suggest a change from a session",
 };
-type Mode = "view" | "share" | "run" | "compare" | "edit" | "look" | "remove" | "automate";
+type Mode = "view" | "share" | "run" | "compare" | "edit" | "look" | "remove" | "automate" | "pick";
+/** Forms that end in `footer()`, which shows what went wrong beside the button. */
+const WITH_FOOTER: Mode[] = ["run", "edit", "automate", "share", "look", "pick"];
+/** What opened each form: focus goes back there when it closes. */
+const OPENER: Record<Exclude<Mode, "view">, string> = {
+  run: "#run",
+  edit: "#edit",
+  automate: "#automate, #change-automation",
+  share: "#more > summary",
+  look: "#more > summary",
+  remove: "#more > summary",
+  pick: "#more > summary",
+  compare: "#more > summary",
+};
 
 const MAC = /Mac|iPhone|iPad/.test(navigator.platform);
 
@@ -459,6 +473,8 @@ export interface PageActions {
 export class TasklingPage {
   private got: Got | null = null;
   private mode: Mode = "view";
+  /** The mode last drawn: a change of it moves the focus. */
+  private drawn: Mode = "view";
   /** A recipe that doesn't load: removing it is being confirmed. */
   private confirmBroken = false;
   private draft: { steps: string[]; rules: string[]; done_when: string; publish: Publish; model: string; sites: string[]; actions: Browser["actions"]; connectors: string[] } = { connectors: [], model: "", steps: [], rules: [], done_when: "", publish: "pr", sites: [], actions: "ask" };
@@ -513,18 +529,37 @@ export class TasklingPage {
     if (menu && !menu.contains(e.target as Node)) menu.open = false;
   };
 
-  /** ⌘↵ runs it, as the Run button does. */
+  /** ⌘↵ runs it, as the Run button does, and then starts it from the form;
+   * Escape leaves a form, except Edit, where it would lose what was typed. */
   private keys = (e: KeyboardEvent): void => {
     const menu = this.root.querySelector<HTMLDetailsElement>("#more[open]");
     if (e.key === "Escape" && menu) {
       menu.open = false;
       menu.querySelector("summary")?.focus();
+      return;
+    }
+    const here = this.root.contains(e.target as Node);
+    if (e.key === "Escape" && here && !e.isComposing && this.mode !== "view" && this.mode !== "edit" && !this.starting) {
+      this.leave();
+      return;
+    }
+    if (e.key === "Enter" && !e.repeat && here && this.mode === "run" && (MAC ? e.metaKey : e.ctrlKey)) {
+      e.preventDefault();
+      this.root.querySelector<HTMLButtonElement>("#start-run")?.click();
+      return;
     }
     if (e.key === "Enter" && (MAC ? e.metaKey : e.ctrlKey) && this.mode === "view" && this.got && !this.got.paused && this.got.taskling.engine !== "codex") {
       e.preventDefault();
       this.startRun();
     }
   };
+
+  /** Closes a form without doing anything. */
+  private leave(): void {
+    this.mode = "view";
+    this.error = null;
+    this.render();
+  }
 
   /** The library changed: show the current spec, unless mid-edit. */
   async reload(): Promise<void> {
@@ -596,7 +631,7 @@ export class TasklingPage {
               h("button", { class: "btn", type: "button", id: "retry-load", onclick: () => void this.reload() }, "Try again"),
               h("button", { class: "btn danger", type: "button", id: "remove-broken", onclick: () => ((this.confirmBroken = true), this.render()) }, `Remove ${this.name}…`),
             );
-      this.root.replaceChildren(h("div", { class: "page" }, h("div", { class: "detail" }, h("p", { id: "notice", role: this.error ? "alert" : false }, this.error ?? "Loading…"), actions)));
+      this.root.replaceChildren(h("div", { class: "page" }, h("div", { class: "detail" }, h("p", { id: "notice", role: this.error ? "alert" : false }, this.error ? sentence(this.error, this.name) : "Loading…"), actions)));
       return;
     }
     const look = this.mode === "look" && this.look ? this.look : this.lookOf(t);
@@ -623,9 +658,14 @@ export class TasklingPage {
                 ? this.automateView(t)
                 : this.mode === "compare"
                 ? this.compareView()
+                : this.mode === "pick"
+                ? [this.pickerView()]
                 : this.recipeView(t);
-        // A live update rebuilds the page: keep where the user was reading and
-    // what they were on.
+    // A live update rebuilds the page: keep where the user was reading and
+    // what they were on, by its id or else its place among the controls.
+    const controls = () => [...this.root.querySelectorAll<HTMLElement>(".page :is(button, input, select, textarea, summary)")];
+    const before = controls();
+    const place = before.indexOf(document.activeElement as HTMLElement);
     const scrolled = this.root.querySelector(".page")?.scrollTop ?? 0;
     const focused = document.activeElement instanceof HTMLElement && this.root.contains(document.activeElement) ? document.activeElement.id : "";
     this.root.replaceChildren(
@@ -644,15 +684,27 @@ export class TasklingPage {
           "div",
           { class: "detail" },
           header,
-          this.error ? h("p", { class: "note bad", role: "alert" }, this.error) : null,
-          this.warning ? h("p", { class: "note bad", role: "status" }, this.warning) : null,
+          this.error && !WITH_FOOTER.includes(this.mode) ? h("p", { class: "note bad", role: "alert" }, sentence(this.error, t.name)) : null,
+          this.warning ? h("p", { class: "note bad", role: "status" }, sentence(this.warning, t.name)) : null,
           this.wrote && viewing ? h("p", { class: "note", role: "status", id: "wrote" }, "Wrote ", h("span", { class: "mono" }, this.wrote), ". Commit and push it to share it. Others who open that repository in Tasklings will see it on Home.") : null,
           ...body,
         ),
       ),
     );
+    const from = this.drawn;
+    this.drawn = this.mode;
+    if (from !== this.mode) {
+      // Not while the user is somewhere else, like the ⌘K palette.
+      if (document.activeElement !== document.body) return;
+      const first = controls().find((el) => !(el instanceof HTMLInputElement && el.type === "radio" && !el.checked));
+      const to = from !== "view" && this.mode === "view" ? this.root.querySelector<HTMLElement>(OPENER[from]) : this.mode === "look" ? this.root.querySelector<HTMLElement>(".picks [aria-pressed=true]") : first;
+      to?.focus({ preventScroll: true });
+      return;
+    }
     const page = this.root.querySelector(".page");
     if (page) page.scrollTop = scrolled;
+    const after = controls();
+    if (!focused && place >= 0 && after.length === before.length) after[place]?.focus({ preventScroll: true });
     if (focused) (this.root.querySelector(`#${CSS.escape(focused)}`) as HTMLElement | null)?.focus({ preventScroll: true });
   }
 
@@ -699,10 +751,10 @@ export class TasklingPage {
           h(
             "div",
             {},
-            item("Suggest a change from a session…", "teach-from", () => ((this.picking = true), this.render())),
+            item("Suggest a change from a session…", "teach-from", () => ((this.mode = "pick"), (this.error = null), this.render())),
             item("Share…", "share", () => this.startShare(t)),
             item("Change mascot…", "change-look", () => ((this.mode = "look"), (this.look = this.lookOf(t)), this.render())),
-            paused ? null : item("Pause", "pause", pause),
+            paused || t.engine === "codex" ? null : item("Pause", "pause", pause),
             h("hr"),
             item("Remove…", "remove", () => ((this.mode = "remove"), this.render())),
           ),
@@ -727,7 +779,6 @@ export class TasklingPage {
       this.automationView(t),
       // A step a run can't do: it would stop there.
       ghWrites(got.gh_writes, "Do that step yourself, or edit the recipe."),
-      ...(this.picking ? [this.pickerView()] : []),
       ...this.suggestionsView(t),
       // How it has been going, then what it does.
       this.runsSection(t),
@@ -766,10 +817,12 @@ export class TasklingPage {
       ...files
         .filter((f) => f.root === tab)
         .flatMap((f) => [
-          h("p", { class: "mono c3 fpath" }, f.path, " ", h("span", { class: f.on_disk === "same" ? "" : "warn" }, ON_DISK[f.on_disk], f.problem ? ` (${f.problem})` : "")),
+          h("p", { class: "mono c3 fpath" }, f.path),
+          // The heading says it for a single file.
+          files.length === 1 && off && !f.problem ? null : h("p", { class: f.on_disk === "same" ? "flat c3" : "flat warn" }, ON_DISK[f.on_disk], f.problem ? ` (${f.problem})` : ""),
           h("pre", { class: "code" }, f.text),
         ]),
-      dropped_tools.length ? h("p", { class: "flat c3" }, `Not pre-approved in the skill, because this recipe asks first or never allows them: ${dropped_tools.join(", ")}.`) : null,
+      dropped_tools.length ? h("p", { class: "flat c3" }, `The skill doesn't pre-approve these, since Tasklings only checks commands in its own runs: ${dropped_tools.join(", ")}.`) : null,
     );
   }
 
@@ -786,6 +839,7 @@ export class TasklingPage {
     if (a.error) return view(line([h("span", { class: "bad" }, `Automation is blocked: ${a.error}`)], off()));
     if (!auto) {
       const why = attended(t.tools.browser?.sites ?? [], t.tools.connectors ?? []);
+      if (this.got!.paused) return null;
       return view(line(["Runs when you start it.", why ? h("span", { class: "c2", id: "attended" }, ` ${why}`) : null], why ? null : link("Automate…", "automate", () => this.startAutomate(t))));
     }
     const mono = (text: string) => h("span", { class: "mono" }, text);
@@ -918,8 +972,8 @@ export class TasklingPage {
         plan.on === "ci" ? null : field("Time", "plan-at", plan.at, "09:00", (v) => (plan.at = v), "time"),
         plan.on === "schedule" ? days : null,
         folder
-          ? field("Folder", "plan-folder", plan.repo, "/path/to/a/folder", (v) => (plan.repo = v), "text", "Pick a folder Claude Code already trusts, like the one you recorded in. Unattended, nobody can answer its trust prompt.")
-          : field("Repository", "plan-repo", plan.repo, "/path/to/your/repo", (v) => (plan.repo = v)),
+          ? field("Folder", "plan-folder", plan.repo, "~/Documents/notes", (v) => (plan.repo = v), "text", "Pick a folder Claude Code already trusts, like the one your session ran in. Unattended, nobody can answer its trust prompt.")
+          : field("Repository", "plan-repo", plan.repo, "~/code/project", (v) => (plan.repo = v)),
         folder || plan.on === "ci" ? null : field("Starting branch", "plan-base", plan.base, "main", (v) => (plan.base = v)),
         ...(t.inputs ?? []).map((input) => inputRow(input, `plan-input-${input.name}`, plan.inputs)),
         formRow("Note", "plan-message", note),
@@ -933,8 +987,15 @@ export class TasklingPage {
   }
 
   /** A form's last row: what to know before the button, Cancel, the button. */
-  private footer(note: HTMLElement | null, primary: HTMLElement): HTMLElement {
-    return h("div", { class: "pfoot" }, note ?? h("span", { class: "grow" }), h("button", { class: "btn", type: "button", onclick: () => ((this.mode = "view"), (this.error = null), this.render()) }, "Cancel"), primary);
+  private footer(note: HTMLElement | null, primary: HTMLElement | null): HTMLElement {
+    return h(
+      "div",
+      { class: "pfoot" },
+      this.error ? h("p", { class: "note bad", role: "alert" }, sentence(this.error, this.name)) : null,
+      note ?? h("span", { class: "grow" }),
+      h("button", { class: "btn", type: "button", onclick: () => this.leave() }, "Cancel"),
+      primary,
+    );
   }
 
   /** Starts a suggested change from the corrections in `session`. */
@@ -942,17 +1003,15 @@ export class TasklingPage {
     void this.act(async () => void (await this.daemon.call("teach.start", { name: this.name, session })));
   }
 
-  /** "Teach from a session…": the sessions with turns, to pick one. */
-  private picking = false;
   /** The picker shows every session, not just the newest few. */
   private pickAll = false;
+  /** The sessions with turns, to pick the one with the corrections. */
   private pickerView(): HTMLElement {
     const all = this.actions.sessions().filter((s) => s.turns > 0);
     const sessions = this.pickAll ? all : all.slice(0, PICKER_SHOWN);
     return h(
       "section",
       { id: "teach-picker" },
-      h("h2", {}, "Suggest a change from a session"),
       sessions.length
         ? h(
             "ul",
@@ -961,7 +1020,7 @@ export class TasklingPage {
               h(
                 "li",
                 {},
-                h("button", { class: "link", type: "button", "data-teach-session": s.id, onclick: () => ((this.picking = false), this.teach(s.id)) }, s.title ?? "Untitled session"),
+                h("button", { class: "link", type: "button", "data-teach-session": s.id, onclick: () => this.teach(s.id) }, s.title ?? "Untitled session"),
                 h("span", { class: "c2" }, s.cwd?.split("/").filter(Boolean).pop() ?? ""),
                 h("span", { class: "c3" }, s.turns === 1 ? "1 turn" : `${s.turns} turns`),
               ),
@@ -971,7 +1030,7 @@ export class TasklingPage {
       all.length > sessions.length
         ? h("p", { class: "flat" }, h("button", { class: "link", type: "button", id: "teach-show-all", onclick: () => ((this.pickAll = true), this.render()) }, `Show all ${all.length}`))
         : null,
-      h("div", { class: "range" }, h("button", { class: "btn", type: "button", onclick: () => ((this.picking = false), this.render()) }, "Cancel")),
+      this.footer(null, null),
     );
   }
 
@@ -992,7 +1051,28 @@ export class TasklingPage {
         g.stage === "running"
           ? [h("p", { class: "flat c2" }, "Reading your corrections…")]
           : g.stage === "failed"
-            ? [h("p", { class: "flat bad" }, g.error), h("div", { class: "range" }, dismiss)]
+            ? [
+                h("p", { class: "flat bad" }, sentence(g.error, t.name)),
+                h(
+                  "div",
+                  { class: "range" },
+                  h(
+                    "button",
+                    {
+                      class: "btn",
+                      type: "button",
+                      "data-teach-again": g.id,
+                      onclick: () =>
+                        void this.act(async () => {
+                          await this.daemon.call("teach.dismiss", { name: t.name, id: g.id });
+                          await this.daemon.call("teach.start", { name: t.name, session: g.session });
+                        }),
+                    },
+                    "Try again",
+                  ),
+                  dismiss,
+                ),
+              ]
             : g.stage === "refused"
               ? [
                   h(
@@ -1103,7 +1183,7 @@ export class TasklingPage {
                     if (done.export_error) this.warning = done.export_error;
                   }),
               },
-              `Roll back to v${target.version}`,
+              `Roll back to version ${target.version}`,
             ),
             h("button", { class: "btn", type: "button", onclick: () => ((this.rollbackTo = null), this.render()) }, "Cancel"),
           ),
@@ -1180,11 +1260,11 @@ export class TasklingPage {
                   "td",
                   { class: "act" },
                   r.started_by === "replay" && r.result !== "running" && r.result !== "failed"
-                    ? h("button", { class: "btn", type: "button", "data-compare": r.id, onclick: () => this.compare(r.id) }, "Compare")
+                    ? h("button", { class: "link", type: "button", "data-compare": r.id, onclick: () => this.compare(r.id) }, "Compare")
                     : null,
                   // A finished run you corrected: what you changed can become the recipe's.
                   r.session && r.unclean?.some((u) => CORRECTED.includes(u))
-                    ? h("button", { class: "link", type: "button", "data-teach": r.id, onclick: () => this.teach(r.session!) }, "Suggest change")
+                    ? h("button", { class: "link", type: "button", "data-teach": r.id, onclick: () => this.teach(r.session!) }, "Suggest a change")
                     : null,
                 ),
               ),
@@ -1264,10 +1344,10 @@ export class TasklingPage {
         { class: "form" },
         folder || !this.got?.source ? null : this.startFrom(t.name),
         folder
-          ? field("Folder", "run-folder", form.repo, "/path/to/a/folder", (v) => (form.repo = v))
+          ? field("Folder", "run-folder", form.repo, "~/Documents/notes", (v) => (form.repo = v))
           : form.replay
             ? null
-            : field("Repository", "run-repo", form.repo, "/path/to/your/repo", (v) => (form.repo = v)),
+            : field("Repository", "run-repo", form.repo, "~/code/project", (v) => (form.repo = v)),
         folder || form.replay ? null : field("Starting branch", "run-base", form.base, "The one checked out there", (v) => (form.base = v)),
         ...(t.inputs ?? []).map((input) => inputRow(input, `run-input-${input.name}`, form.inputs)),
         form.replay ? null : formRow("Note", "run-note", note),
@@ -1337,7 +1417,7 @@ export class TasklingPage {
 
   private compareView(): Child[] {
     const got = this.compared?.got;
-    const back = h("div", { class: "pfoot" }, h("span", { class: "grow" }), h("button", { class: "btn", type: "button", id: "compare-close", onclick: () => ((this.mode = "view"), this.render()) }, "Close"));
+    const back = h("div", { class: "pfoot" }, h("span", { class: "grow" }), h("button", { class: "btn", type: "button", id: "compare-close", onclick: () => this.leave() }, "Close"));
     if (!got) return [h("p", { class: "flat c3" }, "Comparing…"), back];
     const theirs = got.session?.files ?? [];
     const files = [...new Set([...theirs, ...got.replay.files])].sort();
@@ -1492,7 +1572,7 @@ export class TasklingPage {
         h("h2", {}, "Browser"),
         h("p", {}, "Runs open these sites in your Chrome, signed in as you, without asking. Other sites ask. With no sites, runs get no browser."),
         list(this.draft.sites, "site"),
-        browserChoice(this.draft.actions, (value) => (this.draft.actions = value)),
+        this.draft.sites.length ? browserChoice(this.draft.actions, (value) => (this.draft.actions = value)) : null,
       ),
       this.footer(h("span", { class: "note" }, `Saves as version ${t.version + 1}.`), h("button", { class: "btn primary", type: "button", id: "save", onclick: () => void save() }, "Save")),
     ];
@@ -1518,7 +1598,6 @@ export class TasklingPage {
     this.error = null;
     this.mode = "share";
     this.render();
-    this.root.querySelector<HTMLInputElement>("#share-repo")?.focus();
   }
 
   /** Sharing: the repository, then the exact file, then writing it. */
@@ -1549,6 +1628,8 @@ export class TasklingPage {
         oninput: (e) => {
           this.share.repo = (e.target as HTMLInputElement).value;
           this.share.preview = null;
+          this.error = null;
+          this.root.querySelector(".pfoot .note.bad")?.remove();
           this.root.querySelector("#share-preview")?.remove();
           this.root.querySelector("#share-write")?.setAttribute("disabled", "");
         },
@@ -1594,7 +1675,7 @@ export class TasklingPage {
         h(
           "div",
           { class: "range" },
-          h("button", { class: "btn", type: "button", onclick: () => ((this.mode = "view"), this.render()) }, "Cancel"),
+          h("button", { class: "btn", type: "button", onclick: () => this.leave() }, "Cancel"),
           h("button", { class: "btn danger", type: "button", id: "confirm-remove", onclick: remove }, "Remove"),
         ),
       ),

@@ -6,7 +6,7 @@ import { drawn, defaultLook, safeLook } from "../common/mascot.js";
 import { ERRORS } from "../common/protocol.js";
 import type { Hatch, Methods, Run, SessionEntry, Steer, TasklingRow } from "../common/protocol.js";
 import { Daemon, DaemonError } from "../rpc.js";
-import { h, patchLines } from "./elements.js";
+import { h, patchLines, sentence } from "./elements.js";
 import type { Child } from "./elements.js";
 import { HatchFlow } from "./hatch.js";
 import { mascot } from "./look.js";
@@ -66,7 +66,7 @@ function commands(): Command[] {
   }
   for (const t of library) {
     list.push({ label: t.name, hint: "Taskling", run: () => showTaskling(t.name) });
-    if (!("problem" in t) && !t.paused) list.push({ label: `Run ${t.name}…`, hint: "Action", run: () => (showTaskling(t.name), page?.startRun()) });
+    if (!("problem" in t) && !t.paused && t.engine !== "codex") list.push({ label: `Run ${t.name}…`, hint: "Action", run: () => (showTaskling(t.name), page?.startRun()) });
   }
   list.push({ label: "Settings", hint: "Action", run: () => void settingsSheet?.open() });
   return list;
@@ -96,7 +96,6 @@ function rowName(entry: SessionEntry): string {
   return run ? run.taskling : (entry.title ?? "New session");
 }
 
-/** The next thing waiting for the user, after the one on screen. */
 /** Tasklings whose automated start needs the user to fix something. */
 function needingYou(): (TasklingRow & { needs_you: string })[] {
   return library.filter((t): t is TasklingRow & { needs_you: string } => !("problem" in t) && t.needs_you !== null);
@@ -195,10 +194,12 @@ function mainFile(reply: string, files: string[]): string | null {
   return named[0]?.f ?? text[0] ?? null;
 }
 
-/** What was read of a run, read again when its terminal has moved on; null
- * until the first read is back. */
+/** What was read of a run, read again when its terminal or the run itself
+ * has moved on (its corrections are only told once it has ended, which can
+ * be a moment after its terminal closes); null until the first read is
+ * back. */
 function readResult(run: Run, entry: SessionEntry) {
-  const at = `${entry.turns}:${entry.replies}:${entry.live}:${entry.waiting ?? ""}`;
+  const at = `${entry.turns}:${entry.replies}:${entry.live}:${entry.waiting ?? ""}:${run.status}`;
   const got = results.get(run.id);
   if (got?.at !== at && !readingResult.has(run.id)) {
     readingResult.add(run.id);
@@ -256,7 +257,7 @@ function teachOffer(run: Run, entry: SessionEntry): HTMLElement | null {
     { id: "teach-offer", "aria-labelledby": "teach-offer-title" },
     h("h2", { id: "teach-offer-title" }, "Your corrections"),
     h("ul", {}, ...steers.slice(0, STEERS_SHOWN).map((s) => h("li", {}, steered(s))), more > 0 ? h("li", { class: "c3" }, `and ${more} more`) : null),
-    h("button", { class: "btn", type: "button", id: "teach-run", onclick: teach }, "Suggest a change to the recipe"),
+    h("button", { class: "btn", type: "button", id: "teach-run", onclick: teach }, "Suggest a change"),
   );
 }
 
@@ -463,11 +464,11 @@ export function primary(e: KeyboardEvent): boolean {
   return e.ctrlKey && !(e.target instanceof Element && e.target.closest(".xterm"));
 }
 
-/** A passing message in the status bar: what just happened. */
 /** How long the status bar keeps a message: long enough to read twice. */
 const SAID_MS = 12_000;
 let saying: ReturnType<typeof setTimeout> | undefined;
 
+/** A passing message in the status bar: what just happened. */
 function say(text: string): void {
   const msg = document.querySelector("#status-msg");
   if (!msg) return;
@@ -521,7 +522,7 @@ function dismiss(entry: SessionEntry): void {
     .then(async () => {
       if (!entry.live && selected === entry.id) goHome();
       sessions = (await daemon.call("session.list", {})).sessions;
-      say(entry.live ? `Closed ${rowName(entry)}` : `Removed ${rowName(entry)}`);
+      say(`${entry.live ? "Closed" : "Removed"} “${rowName(entry)}”`);
     })
     .catch((error: Error) => say(`Couldn't ${entry.live ? "close" : "remove"} it: ${error.message}`))
     .finally(() => {
@@ -783,7 +784,7 @@ function checkpointCard(run: Run): HTMLElement | null {
   const outcome = (label: string, o?: { ok: boolean; detail: string }) =>
     o ? h("p", { class: o.ok ? "note" : "note bad" }, `${label}: ${o.detail}`) : null;
   const reason = Object.assign(
-    h("input", { type: "text", id: "reject-reason", placeholder: "What should change? (optional)", oninput: (e) => reasons.set(run.id, (e.target as HTMLInputElement).value) }),
+    h("input", { type: "text", id: "reject-reason", "aria-label": "What should change", placeholder: "What should change? (optional)", oninput: (e) => reasons.set(run.id, (e.target as HTMLInputElement).value) }),
     { value: reasons.get(run.id) ?? "" },
   );
   const sendBack = () => {
@@ -874,7 +875,7 @@ function checkpointCard(run: Run): HTMLElement | null {
     "section",
     { id: "checkpoint", "data-key": key, "aria-label": deciding ? "Waiting for approval" : "Publishing" },
     ...body,
-    error ? h("p", { class: "note bad", role: "alert" }, error) : null,
+    error ? h("p", { class: "note bad", role: "alert" }, sentence(error, run.taskling)) : null,
   );
 }
 
@@ -925,7 +926,7 @@ function newTermForm(): HTMLElement {
     "div",
     {},
     h("div", { class: "newterm" }, input, h("button", { class: "btn primary", type: "button", id: "new-term-open", onclick: openTerminal }, "Open")),
-    newTerm.error ? h("p", { class: "note bad" }, newTerm.error) : null,
+    newTerm.error ? h("p", { class: "note bad", role: "alert" }, sentence(newTerm.error)) : null,
   );
 }
 
@@ -1122,7 +1123,7 @@ function renderSession(): void {
   const bar = h("div", { class: "bar", "data-key": run ? cardKey(run) : false }, h("h1", {}, rowName(entry)), h("span", { class: "meta" }, meta), h("span", { class: "grow" }), action);
   // A run's card, or, without one, what went wrong with its last action.
   const failure = run && !run.checkpoint ? runErrors.get(cardKey(run)) : undefined;
-  const card = (run && checkpointCard(run)) ?? (failure ? h("p", { id: "checkpoint", class: "note bad", role: "alert" }, failure) : null);
+  const card = (run && checkpointCard(run)) ?? (failure ? h("p", { id: "checkpoint", class: "note bad", role: "alert" }, sentence(failure, run?.taskling)) : null);
   const result = run ? resultCard(run, entry) : null;
   // Terminals are attached by the terminal's ID: after a /clear the session
   // ID changes but the terminal doesn't.

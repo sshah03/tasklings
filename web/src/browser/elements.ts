@@ -18,6 +18,15 @@ export function h(tag: string, attrs: Record<string, string | boolean | ((e: Eve
   return el;
 }
 
+/** A message from the daemon, shown by itself: it's written to follow
+ * "error:" in a terminal, so here it gets a capital and a full stop. A
+ * command or `name` (a taskling's) at its start stays as it is. */
+export function sentence(text: string, name = ""): string {
+  const first = /^[a-z]+(?=[\s'])/.exec(text)?.[0];
+  const said = first && ![name, "git", "gh", "tmux"].includes(first) ? text.charAt(0).toUpperCase() + text.slice(1) : text;
+  return /[\w)”"]$/.test(said) && !said.includes("\n") && !/\/\S*$/.test(said) ? `${said}.` : said;
+}
+
 /** Trusted SVG from the mascot renderer (looks are checked against fixed lists). */
 export function svg(markup: string): HTMLElement {
   const holder = document.createElement("span");

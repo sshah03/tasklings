@@ -45,7 +45,7 @@
           },
           "ts_ms": 1795131600000,
           "v": 1,
-          "why": "Claude Code would ask whether to trust /Users/me/project, and nobody would be there to answer: run it there by hand once and answer yes"
+          "why": "Claude Code doesn't trust /Users/me/project yet; open a terminal there, answer its question, then try again"
         },
         {
           "outcome": "started",

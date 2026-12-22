@@ -121,7 +121,7 @@ test("a terminal closes from its row, and an ended one comes off the list", asyn
   await row.getByRole("button", { name: "Remove Tidy the list from the list" }).click();
   await expect(page.locator(`.session[data-id="${id}"]`)).toHaveCount(0);
   expect(existsSync(join(home, "traces", `${id}.jsonl`))).toBe(false);
-  await expect(page.locator("#status-msg")).toHaveText("Removed Tidy the list");
+  await expect(page.locator("#status-msg")).toHaveText("Removed “Tidy the list”");
 });
 
 test("the sidebar's + starts a terminal in a folder, and says why it can't", async ({ page }) => {

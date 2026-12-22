@@ -5,7 +5,7 @@
 import { defaultLook, safeLook } from "../common/mascot.js";
 import type { Importable, Methods, Place, RunRecord, RunResult, SessionEntry, SharedRow, StatusResult, TasklingRow, Tool } from "../common/protocol.js";
 import type { Daemon } from "../rpc.js";
-import { h } from "./elements.js";
+import { h, sentence } from "./elements.js";
 import { mascot } from "./look.js";
 import { folderName, sharedView } from "./shared.js";
 import { desktop } from "./shell.js";
@@ -343,7 +343,7 @@ export class Home {
             ),
           )
         : null,
-      this.error ? h("p", { class: "note bad", role: "alert" }, this.error) : null,
+      this.error ? h("p", { class: "note bad", role: "alert" }, sentence(this.error)) : null,
     );
   }
 
@@ -368,7 +368,7 @@ export class Home {
         h("td", { class: "sp" }, mascot(look, "mini")),
         h("td", {}, h("div", { class: "nm" }, t.name, t.paused ? h("span", { class: "c3 tag" }, "Paused") : null), h("div", { class: "job" }, t.description)),
         h("td", { class: "c2 hide-sm" }, recentRuns(t.stats, t.place)),
-        h("td", { class: "c2 hide-sm" }, lastRun(t.stats.last, t.place)),
+        h("td", { class: "c2" }, lastRun(t.stats.last, t.place)),
         h(
           "td",
           { class: "act" },
@@ -398,7 +398,7 @@ export class Home {
         h(
           "table",
           { class: "lib" },
-          h("thead", {}, h("tr", {}, h("th", {}), h("th", {}, "Name"), h("th", { class: "hide-sm" }, "Last 30 days"), h("th", { class: "hide-sm" }, "Last run"), h("th", {}))),
+          h("thead", {}, h("tr", {}, h("th", {}), h("th", {}, "Name"), h("th", { class: "hide-sm" }, "Last 30 days"), h("th", {}, "Last run"), h("th", {}))),
           h("tbody", {}, ...rows),
         ),
       ),
@@ -419,7 +419,7 @@ export class Home {
       "section",
       { id: "shared-list" },
       h("h2", {}, "In your repositories"),
-      this.sharedError ? h("p", { class: "note bad", role: "alert" }, this.sharedError) : null,
+      this.sharedError ? h("p", { class: "note bad", role: "alert" }, sentence(this.sharedError)) : null,
       h(
         "div",
         { class: "tbl" },
@@ -496,7 +496,7 @@ export class Home {
       { id: "outside" },
       h("div", { class: "outside-head" }, h("h2", {}, `Other ${has.claude && has.codex ? "" : has.codex ? "Codex " : "Claude Code "}sessions`), has.claude && has.codex ? h("div", { class: "seg", role: "group", "aria-label": "Agent" }, pick("claude", "Claude Code"), pick("codex", "Codex")) : null),
       h("p", { class: "c2 lede" }, `Run outside Tasklings.${this.codex.listing ? " Listing Codex sessions…" : ""}`),
-      this.outsideError ? h("p", { class: "note bad", role: "alert" }, this.outsideError) : null,
+      this.outsideError ? h("p", { class: "note bad", role: "alert" }, sentence(this.outsideError)) : null,
       this.codex.error ? h("p", { class: "note c2", id: "codex-error" }, `Couldn't list Codex sessions: ${this.codex.error}`) : null,
       h(
         "div",

@@ -99,10 +99,7 @@ fn root_of(dir: &Path) -> Option<PathBuf> {
 
 /// The repository a request names, by any folder in it.
 fn repo(state: &State, given: &str) -> Result<PathBuf, ErrorKind> {
-    let path = match given.strip_prefix("~/") {
-        Some(rest) => state.home.join(rest),
-        None => PathBuf::from(given),
-    };
+    let path = super::sessions::typed_path(&state.home, given);
     if !path.is_absolute() {
         return Err(invalid("give the repository's full path"));
     }
@@ -348,7 +345,7 @@ pub fn add(state: &mut State, given: &str, name: &str, seen: &str) -> Result<Val
     let Shared { text, recipe, look } = read(&repo, name)?;
     if text != seen {
         return Err(invalid(format!(
-            "{name} changed in the repository since you opened it; look at it again"
+            "{name} changed in the repository since you opened it; cancel, then review it again"
         )));
     }
     let result = match standing(state, &repo, &recipe)? {
@@ -421,7 +418,7 @@ pub fn write(
     let now = preview(state, name, given)?;
     if now["text"] != seen || now["replaces"].as_str() != replaces {
         return Err(invalid(format!(
-            "{name} changed since you opened this; look at it again"
+            "{name} changed since you opened this; preview it again"
         )));
     }
     let repo = repo(state, given)?;

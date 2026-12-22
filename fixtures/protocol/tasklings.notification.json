@@ -14,7 +14,7 @@
           "species": "moth"
         },
         "name": "fix-tests",
-        "needs_you": "Claude Code would ask whether to trust /Users/me/project, and nobody would be there to answer: run it there by hand once and answer yes",
+        "needs_you": "Claude Code doesn't trust /Users/me/project yet; open a terminal there, answer its question, then try again",
         "paused": false,
         "place": "repo",
         "stats": {

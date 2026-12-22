@@ -4408,6 +4408,17 @@ fn automation_fails_closed_on_what_it_cant_read_or_check() {
         )
         .unwrap_err();
     assert!(err.contains("isn't a git repository"), "{err}");
+    // `~` is the user's home here too, and in a run's repository.
+    let there = a.home.0.join("nowhere").display().to_string();
+    let err = a.call("automation.set", schedule("~/nowhere")).unwrap_err();
+    assert!(err.contains(&there), "{err}");
+    let err = a
+        .call(
+            "run.start",
+            json!({ "taskling": "greenlight", "repo": "~/nowhere" }),
+        )
+        .unwrap_err();
+    assert!(err.contains(&format!("no folder at {there}")), "{err}");
     a.call(
         "taskling.pause",
         json!({ "name": "greenlight", "paused": true }),
@@ -5243,7 +5254,7 @@ fn a_folder_run_writes_in_its_own_folder_and_leaves_the_users_files() {
     let err = start(json!({ "repo": folder })).unwrap_err();
     assert!(err.contains("works in a folder"), "{err}");
     let err = start(json!({ "folder": "notes" })).unwrap_err();
-    assert!(err.contains("existing absolute directory"), "{err}");
+    assert!(err.contains("give the full path"), "{err}");
     let err = start(json!({ "folder": home.0 })).unwrap_err();
     assert!(err.contains("Tasklings' own"), "{err}");
     // A folder its `never.paths` covers: every write would be denied.
@@ -5916,7 +5927,7 @@ fn a_taskling_is_shared_through_a_repository_and_updated_from_it() {
     let seen = shown();
     assert_eq!(seen["taskling"]["name"], "greenlight");
     let err = add(&json!("something else")).unwrap_err();
-    assert!(err.contains("look at it again"), "{err}");
+    assert!(err.contains("review it again"), "{err}");
     assert!(!bob.0.join("tasklings/greenlight").exists());
     add(&seen["text"]).unwrap();
     let got = bob
@@ -6001,7 +6012,7 @@ fn a_taskling_is_shared_through_a_repository_and_updated_from_it() {
     let err = alice
         .call("share.write", json!({ "name": "greenlight", "repo": repo, "text": p["text"], "replaces": p["replaces"] }))
         .unwrap_err();
-    assert!(err.contains("look at it again"), "{err}");
+    assert!(err.contains("review it again"), "{err}");
 }
 
 #[test]

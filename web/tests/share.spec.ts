@@ -100,7 +100,7 @@ test("a taskling is shared, looked over, added and updated", async ({ page }) =>
   const written = readFileSync(file, "utf8");
   writeFileSync(file, written.replace("# A taskling", "# The taskling"));
   await page.locator("#shared-add").click();
-  await expect(page.locator("#shared .note.bad")).toContainText("look at it again");
+  await expect(page.locator("#shared .note.bad")).toContainText("cancel, then review it again");
   writeFileSync(file, written);
   await page.locator("#shared-add").click();
   await expect(page.locator("#history")).toContainText(`Added from ${repo}`);

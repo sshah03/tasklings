@@ -395,7 +395,7 @@ pub fn save(state: &mut State, name: &str, edited: Value) -> Result<Value, Error
     // silently undo the newer version (it may have added a rule).
     if taskling.version != current.version {
         return Err(invalid(format!(
-            "{name} changed since you started editing (now version {}); reload and edit again",
+            "{name} changed since you started editing (it's version {} now); cancel, then edit it again",
             current.version
         )));
     }

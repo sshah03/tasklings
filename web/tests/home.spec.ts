@@ -86,7 +86,7 @@ test("a fresh home says what's missing and opens a terminal", async ({ page }) =
   // A folder that isn't there says so; a real one opens a terminal.
   await page.locator("#home-cwd").fill(join(home, "nope"));
   await page.locator("#home-open").click();
-  await expect(page.getByRole("alert")).toContainText("there's no folder at");
+  await expect(page.getByRole("alert")).toContainText("There's no folder at");
   await page.locator("#home-cwd").fill(home);
   await page.locator("#home-cwd").press("Enter");
   await expect(page.locator(".session")).toHaveCount(1);
@@ -250,4 +250,49 @@ test("a recipe whose steps need a gh write says a run would stop there", async (
   await expect(page.locator("#gh-writes")).toContainText("stops at gh workflow disable.");
   // Reads (gh run list, gh run view) don't count.
   await expect(page.locator("#gh-writes")).not.toContainText("gh run");
+});
+
+test("a form takes the focus, says what went wrong beside its button, and Escape leaves it", async ({ page }) => {
+  ready();
+  const spec = readFileSync(SPEC, "utf8");
+  for (const [name, engine] of [["formed", "claude"], ["for-codex", "codex"]] as const) {
+    mkdirSync(join(home, `tasklings/${name}`), { recursive: true });
+    writeFileSync(join(home, `tasklings/${name}/taskling.toml`), spec.replace('name = "greenlight"', `name = "${name}"`).replace('engine = "claude"', `engine = "${engine}"`));
+  }
+  const { port, token } = JSON.parse(readFileSync(join(home, "daemon.json"), "utf8"));
+  await page.setViewportSize({ width: 1000, height: 480 });
+  await page.goto(`http://127.0.0.1:${port}/#t=${token}`);
+
+  // ⌘K offers to run only what can run.
+  await expect(page.locator('.session.taskling[data-name="for-codex"]')).toBeVisible();
+  await page.locator("#cmdk").click();
+  await page.locator("#palette-input").fill("for");
+  await expect(page.locator("#palette-list")).toContainText("Run formed…");
+  await expect(page.locator("#palette-list")).toContainText("for-codex");
+  await expect(page.locator("#palette-list")).not.toContainText("Run for-codex…");
+  await page.keyboard.press("Escape");
+
+  // Run, by the keyboard alone, with a folder under `~` that isn't there.
+  await page.locator('.session.taskling[data-name="formed"]').click();
+  await page.locator("#run").focus();
+  await page.keyboard.press("Enter");
+  await expect(page.locator("#run-repo")).toBeFocused();
+  await page.keyboard.type("~/nowhere");
+  await page.keyboard.press("ControlOrMeta+Enter");
+  await expect(page.locator(".pfoot [role=alert]")).toContainText(`There's no folder at ${join(home, "nowhere")}`);
+  await expect(page.locator("#run-repo")).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(page.locator("#run")).toBeFocused();
+
+  // A save that fails at the bottom of a long form says so there; Escape
+  // doesn't throw away what was typed.
+  await page.locator("#edit").click();
+  await page.getByLabel("step 1", { exact: true }).fill("Look again");
+  await page.keyboard.press("Escape");
+  await expect(page.getByLabel("step 1", { exact: true })).toHaveValue("Look again");
+  writeFileSync(join(home, "tasklings/formed/taskling.toml"), spec.replace('name = "greenlight"', 'name = "formed"').replace("version = 1", "version = 2"));
+  await page.locator("#save").click();
+  await expect(page.locator(".pfoot [role=alert]")).toContainText("changed since you started editing");
+  await expect(page.locator(".pfoot [role=alert]")).toBeInViewport();
+  await expect(page.getByLabel("step 1", { exact: true })).toHaveValue("Look again");
 });

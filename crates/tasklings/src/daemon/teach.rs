@@ -357,7 +357,7 @@ pub fn list(state: &State, name: &str, current: &Taskling) -> Vec<Value> {
                     return Ok(json!({ "stage": "running" }));
                 }
                 // The daemon stopped while its pass ran.
-                Ok(json!({ "stage": "failed", "error": "interrupted; dismiss it and teach again" }))
+                Ok(json!({ "stage": "failed", "error": "interrupted; try again" }))
             };
             let detail = stage().unwrap_or_else(|e| json!({ "stage": "failed", "error": format!("can't be read: {e:#}") }));
             if let (Some(row), Some(detail)) = (row.as_object_mut(), detail.as_object()) {
@@ -383,7 +383,7 @@ pub fn apply(state: &mut State, name: &str, id: &str) -> Result<Value, ErrorKind
     let current = tasklings::load(state, name)?;
     if asked.recipe != current {
         return Err(invalid(format!(
-            "{name} changed since this was suggested (it was version {}, it's version {} now); teach again",
+            "{name} changed since this was suggested (it was version {}, it's version {} now); suggest the change again",
             asked.recipe.version, current.version
         )));
     }

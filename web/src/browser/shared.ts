@@ -4,7 +4,7 @@
 
 import { defaultLook, safeLook } from "../common/mascot.js";
 import type { Methods } from "../common/protocol.js";
-import { h } from "./elements.js";
+import { h, sentence } from "./elements.js";
 import { mascot } from "./look.js";
 import { bullets, capital, diffBlock, field, ghWrites, permissionsTable, recipeBody, SECTION } from "./taskling.js";
 
@@ -48,7 +48,7 @@ export function sharedView(got: Got, state: { adding: boolean; error: string | n
     ghWrites(got.gh_writes, ""),
     ...recipeBody(t),
     t.assumed?.length ? h("section", {}, h("h2", {}, "Assumptions"), bullets(t.assumed)) : null,
-    state.error ? h("p", { class: "note bad", role: "alert" }, state.error) : null,
+    state.error ? h("p", { class: "note bad", role: "alert" }, sentence(state.error, t.name)) : null,
     // After everything it says and may do.
     h(
       "div",

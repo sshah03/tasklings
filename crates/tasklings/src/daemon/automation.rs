@@ -514,18 +514,25 @@ pub fn set(state: &mut State, name: &str, wanted: Value) -> Result<Value, ErrorK
                 "{name} works in a git repository: give `repo`, not `folder`"
             )));
         }
-        spec::Place::Repo => {}
+        spec::Place::Repo if wanted.repo.trim().is_empty() => {
+            return Err(invalid("give the repository to run in"));
+        }
+        spec::Place::Repo => {
+            wanted.repo = super::sessions::typed_path(&state.home, &wanted.repo)
+                .display()
+                .to_string();
+        }
     }
     if wanted.version != current.version || wanted.digest != spec::digest(&current) {
         return Err(invalid(format!(
-            "{name} changed since you opened it (it's version {} now); look at it again before automating it",
+            "{name} changed since you opened it (it's version {} now); review it again before automating it",
             current.version
         )));
     }
     let clean = clean_runs(state, name)?;
     if clean < CLEAN_NEEDED && !wanted.force {
         return Err(invalid(format!(
-            "{name} has {clean} of {CLEAN_NEEDED} recommended clean runs; set `force` to automate it anyway"
+            "{name} has {clean} of {CLEAN_NEEDED} recommended clean runs; confirm to automate it anyway"
         )));
     }
     let forced = wanted.force && clean < CLEAN_NEEDED;
