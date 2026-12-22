@@ -55,6 +55,11 @@ const FALLBACK_LANG: &str = "en_US.UTF-8";
 const TITLE_MAX: usize = 120;
 const BODY_MAX: usize = 400;
 
+/// macOS runs a downloaded app that was never moved from a temporary mount
+/// under this folder. The hooks that check a run's commands would point into
+/// it, and it goes away.
+const TRANSLOCATED: &str = "AppTranslocation";
+
 /// The app's own page (`loading/index.html`).
 const OWN_PAGE: &str = "tauri://localhost/index.html";
 
@@ -300,6 +305,12 @@ fn allowed(app: &tauri::AppHandle, url: &Url) -> bool {
 /// locale.
 fn address(env: &UserEnv) -> anyhow::Result<String> {
     let exe = std::env::current_exe().context("finding this app")?;
+    if exe.components().any(|c| c.as_os_str() == TRANSLOCATED) {
+        bail!(
+            "Tasklings has to be in your Applications folder first.\n\
+             Quit it, drag it there in Finder, then open it again."
+        );
+    }
     let cli = exe.with_file_name("tasklings");
     if !cli.is_file() {
         bail!("{} is missing; reinstall Tasklings", cli.display());

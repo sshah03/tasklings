@@ -47,7 +47,11 @@ impl Home {
     /// The shell, started the way the Dock starts apps: no environment but
     /// the user's home and shell, and the system's bare PATH.
     fn launch(&self) -> Output {
-        Command::new(DESKTOP)
+        self.launch_from(Path::new(DESKTOP))
+    }
+
+    fn launch_from(&self, desktop: &Path) -> Output {
+        Command::new(desktop)
             .arg("--print-url")
             .env_clear()
             .env("HOME", &self.0)
@@ -244,4 +248,25 @@ fn a_shell_that_lingers_doesnt_hold_up_the_app_and_its_locale_reaches_the_daemon
         &format!("{{\"cwd\":{:?}}}", home.0.display().to_string()),
     );
     assert!(opened["id"].is_string(), "{opened}");
+}
+
+/// macOS runs a downloaded app that was never moved from a temporary mount.
+/// Nothing may start there: the hooks would point into it.
+#[test]
+fn an_app_that_was_never_moved_asks_to_be_and_starts_nothing() {
+    let home = Home::new("moved");
+    let mount = home
+        .0
+        .join("AppTranslocation/1A2B/d/Tasklings.app/Contents/MacOS");
+    fs::create_dir_all(&mount).unwrap();
+    let desktop = mount.join("tasklings-desktop");
+    fs::copy(DESKTOP, &desktop).unwrap();
+    fs::copy(cli(), mount.join("tasklings")).unwrap();
+
+    let out = home.launch_from(&desktop);
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert!(!out.status.success());
+    assert!(stderr.contains("Applications folder"), "{stderr}");
+    assert!(!home.0.join("daemon.json").exists());
+    assert!(!home.0.join("bin").exists());
 }
