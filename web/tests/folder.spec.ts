@@ -120,7 +120,7 @@ test("a folder run shows what it wrote and said, and leaves the user's files", a
   await expect.poll(() => sizes.length).toBeGreaterThan(0);
   await expect.poll(async () => sizes.at(-1) === (await page.locator(".xterm-rows > div").count())).toBe(true);
   traced(run.session, [
-    { hook_event_name: "Stop", prompt_id: "p1", last_assistant_message: "Leave at 4:00 pm. No backup today.\n\n**File:** `walk.md`\n\n| Hour | Rain |\n|---|---:|\n| 4 pm | `0%` |\n| 5 pm |\n\n```\n# not a heading\n```\n\n[back in](" + `http://127.0.0.1:${new URL(page.url()).port}/x` + ") [" + "[".repeat(50000) },
+    { hook_event_name: "Stop", prompt_id: "p1", last_assistant_message: "Leave at 4:00 pm. No backup today.\n\n**File:** `walk.md`\n\n| Hour | Rain |\n|---|---:|\n| 4 pm | `0%` |\n| 5 pm |\n\n```\n# not a heading\n```\n\nAlso [`notes.md`](~/my notes/notes.md), not [this](javascript:x).\n\n[back in](" + `http://127.0.0.1:${new URL(page.url()).port}/x` + ") [" + "[".repeat(50000) },
   ]);
   // The file it made opens by itself, with the reply beside it.
   const said = card.locator(".reply");
@@ -140,7 +140,10 @@ test("a folder run shows what it wrote and said, and leaves the user's files", a
   // A link back into the app stays text.
   await expect(said.locator(".prose a")).toHaveCount(0);
   await expect(said.locator(".prose strong")).toHaveText("File:");
-  await expect(said.locator(".prose p code")).toHaveText("walk.md");
+  // A link to a file on this Mac is its name: the page can't open it.
+  await expect(said.locator(".prose p code")).toHaveText(["walk.md", "notes.md"]);
+  await expect(said.locator(".prose p code").nth(1)).toHaveAttribute("title", "~/my notes/notes.md");
+  await expect(said.locator(".prose p").nth(2)).toHaveText("Also notes.md, not [this](javascript:x).");
   await expect(card.locator(".files li")).toHaveText(["walk.md"]);
   // The whole path is one click away.
   await card.locator(".where summary").click();

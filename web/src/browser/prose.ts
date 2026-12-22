@@ -6,15 +6,17 @@ import type { Child } from "./elements.js";
 /** Text with `code`, **bold** and [links](https://…) as elements: never
  * parsed as HTML. Link text excludes `[`, which keeps the match linear on a
  * line of brackets. A link to this page's own origin stays text: in the
- * app it would replace the app. */
+ * app it would replace the app. A link to a file shows as its name, with the
+ * path as its title: a web page can't open it. */
 export function inline(text: string): Child[] {
   const out: Child[] = [];
-  const token = /`([^`\n]+)`|\*\*([^*\n]+)\*\*|\[([^\][\n]+)\]\((https?:\/\/[^)\s]+)\)/g;
+  const token = /`([^`\n]+)`|\*\*([^*\n]+)\*\*|\[([^\][\n]+)\]\((https?:\/\/[^)\s]+)\)|\[([^\][\n]+)\]\(((?:file:|(?![a-z][\w+.-]*:))[^()\n]+)\)/gi;
   let last = 0;
   for (const m of text.matchAll(token)) {
     out.push(text.slice(last, m.index));
     if (m[1] !== undefined) out.push(h("code", {}, m[1]));
     else if (m[2] !== undefined) out.push(h("strong", {}, m[2]));
+    else if (m[5] !== undefined) out.push(h("code", { title: m[6] ?? "" }, m[5].replaceAll("`", "")));
     else if (URL.canParse(m[4] ?? "") && new URL(m[4] ?? "").origin !== location.origin) out.push(h("a", { href: m[4] ?? "", target: "_blank", rel: "noopener" }, m[3] ?? ""));
     else out.push(m[0]);
     last = m.index + m[0].length;
