@@ -239,17 +239,51 @@ fn keep_theirs(theirs: &Value) -> Option<String> {
     if exe == ours || !Path::new(exe).exists() {
         return None;
     }
-    let version = |build: &str| -> Option<Vec<u64>> {
-        let version = build.split('+').next()?;
-        version.split('.').map(|n| n.parse().ok()).collect()
-    };
-    let (Some(newer), Some(older)) = (
-        version(&daemon::build_id()),
-        theirs["build"].as_str().and_then(version),
+    let (Some(ours), Some(theirs)) = (
+        Version::of(&daemon::build_id()),
+        theirs["build"].as_str().and_then(Version::of),
     ) else {
         return None;
     };
-    (newer <= older).then(|| format!("the daemon running is from another install ({exe})"))
+    (ours <= theirs).then(|| format!("the daemon running is from another install ({exe})"))
+}
+
+/// The version in a build ID such as `0.1.0-beta.1+64ae`, in release order:
+/// a beta comes before its release. The fields compare in this order.
+#[derive(Debug, PartialEq, Eq, PartialOrd, Ord)]
+struct Version {
+    numbers: Vec<u64>,
+    released: bool,
+    pre: Vec<PrePart>,
+}
+
+/// Numbers compare as numbers, and before words, as in semver.
+#[derive(Debug, PartialEq, Eq, PartialOrd, Ord)]
+enum PrePart {
+    Number(u64),
+    Word(String),
+}
+
+impl Version {
+    fn of(build: &str) -> Option<Self> {
+        let version = build.split('+').next()?;
+        let (numbers, pre) = match version.split_once('-') {
+            Some((numbers, pre)) => (numbers, Some(pre)),
+            None => (version, None),
+        };
+        let part = |p: &str| {
+            p.parse()
+                .map_or_else(|_| PrePart::Word(p.into()), PrePart::Number)
+        };
+        Some(Self {
+            numbers: numbers
+                .split('.')
+                .map(|n| n.parse().ok())
+                .collect::<Option<_>>()?,
+            released: pre.is_none(),
+            pre: pre.map_or_else(Vec::new, |pre| pre.split('.').map(part).collect()),
+        })
+    }
 }
 
 /// What the running daemon published about itself in daemon.json.
@@ -271,4 +305,27 @@ pub fn page_url(base: &Path) -> anyhow::Result<String> {
         bail!("daemon.json has no port or token");
     };
     Ok(format!("http://127.0.0.1:{port}/#t={token}"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Version;
+
+    #[test]
+    fn versions_compare_in_release_order() {
+        let order = [
+            "0.0.9+f",
+            "0.1.0-beta.1+c",
+            "0.1.0-beta.2+b",
+            "0.1.0-beta.10+a",
+            "0.1.0+e",
+            "0.1.1-beta.1+d",
+            "0.10.0",
+        ];
+        for pair in order.windows(2) {
+            assert!(Version::of(pair[0]) < Version::of(pair[1]), "{pair:?}");
+        }
+        assert_eq!(Version::of("0.1.0-beta.1+a"), Version::of("0.1.0-beta.1+b"));
+        assert_eq!(Version::of("unknown"), None);
+    }
 }
