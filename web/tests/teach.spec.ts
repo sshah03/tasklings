@@ -94,4 +94,6 @@ test("a suggested change is shown, applied, or refused", async ({ page }) => {
   await expect(swapped).toContainText("Suggested change");
   await expect(swapped.locator("pre.diff .d")).toHaveCount(1);
   await expect(swapped.locator("pre.diff .a")).toHaveCount(1);
+  // The old line comes before the new one, as in any diff.
+  await expect(swapped.locator("pre.diff .a, pre.diff .d").first()).toHaveClass("d");
 });

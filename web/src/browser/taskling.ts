@@ -409,7 +409,7 @@ export function diffBlock(before: string[], after: string[]): HTMLElement {
       lines.push(h("span", { class: "k" }, `  ${before[i]}\n`));
       i++;
       j++;
-    } else if (j < m && (i === n || at(i, j + 1) >= at(i + 1, j))) {
+    } else if (j < m && (i === n || at(i, j + 1) > at(i + 1, j))) {
       lines.push(h("span", { class: "a" }, `+ ${after[j]}\n`));
       j++;
     } else {
