@@ -1,6 +1,7 @@
 //! The one loop that owns `State`. Connection tasks only read lines and
 //! forward them here; every decision is made in `handle`.
 
+use std::sync::atomic::Ordering;
 use std::time::Duration;
 
 use serde_json::{Value, json};
@@ -124,6 +125,7 @@ pub async fn run(mut state: State, mut events: mpsc::Receiver<Event>) -> anyhow:
     }
     // Passes are short-lived children of this daemon: stop them with it, so
     // nothing keeps billing and their attempts read as interrupted.
+    state.quitting.store(true, Ordering::SeqCst);
     hatches::stop_all(&mut state);
     teach::stop_all(&mut state, None);
     Ok(())

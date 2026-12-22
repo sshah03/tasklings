@@ -6,6 +6,7 @@
 
 use std::fs;
 use std::path::Path;
+use std::sync::atomic::Ordering;
 
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -199,6 +200,7 @@ pub fn start(
             pid,
         });
     }));
+    let quitting = state.quitting.clone();
     std::thread::spawn(move || {
         // (A panic ends the daemon: rule 8, the hook in `daemon::serve`.)
         let error = propose(&dir, &source, &current, &corrections)
@@ -207,8 +209,9 @@ pub fn start(
         let _ = fs::remove_file(dir.join(hatches::PID_FILE));
         if let Some(why) = &error {
             eprintln!("tasklings: teaching {taskling}: {why}");
-            // Not into a folder removed meanwhile (the taskling was removed).
-            if dir.is_dir() {
+            // Not into a folder removed meanwhile (the taskling was removed),
+            // nor as this daemon quits: that reads as interrupted.
+            if dir.is_dir() && !quitting.load(Ordering::SeqCst) {
                 let _ = write(&dir.join(ERROR), &json!({ "message": why }));
             }
         }

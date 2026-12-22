@@ -173,6 +173,7 @@ async fn serve_locked(base: &Path) -> anyhow::Result<()> {
             .as_millis() as u64,
         clients: BTreeMap::new(),
         stopping: false,
+        quitting: Default::default(),
         home: store::home()?,
         jobs: BTreeMap::new(),
         events: events_tx.clone(),

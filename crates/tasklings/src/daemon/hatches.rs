@@ -10,6 +10,7 @@
 
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::Ordering;
 
 use serde_json::{Value, json};
 use tasklings_core::compile::{MARKER, Root, compile};
@@ -545,12 +546,15 @@ fn spawn_pass(state: &mut State, id: &str, pass: u8) {
     let dir = store::attempt_dir(&state.base, id);
     let events = state.events.clone();
     let attempt = id.to_owned();
+    let quitting = state.quitting.clone();
     std::thread::spawn(move || {
         let result = run_pass(&dir, pass, &events, &attempt);
         let _ = fs::remove_file(dir.join(PID_FILE));
         let error = result.err().map(|e| format!("{e:#}"));
         let error_file = dir.join(format!("pass{pass}.error.json"));
         match &error {
+            // With nothing saved, the next daemon says it was interrupted.
+            Some(_) if quitting.load(Ordering::SeqCst) => {}
             Some(message) => {
                 let _ = write_json(&error_file, &json!({ "message": message }));
             }

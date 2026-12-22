@@ -4,6 +4,8 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
+use std::sync::Arc;
+use std::sync::atomic::AtomicBool;
 
 use tokio::sync::mpsc;
 
@@ -27,6 +29,9 @@ pub struct State {
     pub clients: BTreeMap<ClientId, Client>,
     /// Set by `daemon.stop`; the loop exits after sending the reply.
     pub stopping: bool,
+    /// Set before the daemon stops its passes on the way out. Their threads
+    /// read it: a pass stopped then was interrupted, not failed.
+    pub quitting: Arc<AtomicBool>,
     /// Where skills are exported: the user's home.
     pub home: PathBuf,
     /// Running distiller passes, by hatch attempt.
