@@ -5948,6 +5948,44 @@ fn a_taskling_is_shared_through_a_repository_and_updated_from_it() {
     assert_eq!(shown()["standing"], "update");
     assert_eq!(shown()["current"]["edited"], true);
 
+    // Moved, or cloned again, a repository Bob had it from still updates it.
+    add(&shown()["text"]).unwrap();
+    let moved = bob.0.join("moved");
+    fs::create_dir_all(moved.join(".git")).unwrap();
+    fs::create_dir_all(moved.join(".tasklings")).unwrap();
+    let moved = fs::canonicalize(moved).unwrap();
+    let there = moved.join(".tasklings/greenlight.toml");
+    fs::copy(&file, &there).unwrap();
+    let away = repo.join(".tasklings-away");
+    fs::rename(repo.join(".tasklings"), &away).unwrap();
+    worked_in(&bob, &moved);
+    assert_eq!(listed()[0]["standing"], "same");
+    let text = fs::read_to_string(&there).unwrap();
+    fs::write(&there, text.replacen("Bisect", "Carefully bisect", 1)).unwrap();
+    assert_eq!(listed()[0]["standing"], "update", "{}", listed());
+    let got = bob
+        .call("taskling.get", json!({ "name": "greenlight" }))
+        .unwrap();
+    assert_eq!(got["added_from"], json!(moved));
+    fs::remove_dir_all(&moved).unwrap();
+    fs::rename(&away, repo.join(".tasklings")).unwrap();
+    edit(&bob, "Another of Bob's.");
+
+    // A file git ignores wouldn't be in the commit, so the preview says so.
+    let ignored = || {
+        alice
+            .call(
+                "share.preview",
+                json!({ "name": "greenlight", "repo": repo }),
+            )
+            .unwrap()["ignored"]
+            .clone()
+    };
+    assert_eq!(ignored(), false);
+    fs::write(repo.join(".git/info/exclude"), ".tasklings\n").unwrap();
+    assert_eq!(ignored(), true);
+    fs::write(repo.join(".git/info/exclude"), "").unwrap();
+
     // Someone else's change to the file isn't overwritten unseen.
     let p = alice
         .call(
@@ -6011,11 +6049,18 @@ fn a_shared_file_is_read_as_untrusted() {
         rows["shared"][0]["problem"]
             .as_str()
             .unwrap()
-            .contains("U+200B")
+            .starts_with("it has a character that doesn't show (U+200B)"),
+        "{rows}"
     );
     for name in ["../greenlight", "/etc/hosts", ""] {
         assert!(get(name).is_err(), "{name}");
     }
+
+    // Windows line endings are only that; a lone return still hides text.
+    put(&good.replace('\n', "\r\n"));
+    assert_eq!(get("greenlight").unwrap(), "new");
+    put(&good.replacen("Bisect", "Bisect\r", 1));
+    assert!(get("greenlight").unwrap_err().contains("U+000D"));
 
     // The user's own skill by that name is never replaced.
     put(&good);

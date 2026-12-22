@@ -553,8 +553,8 @@ export interface Methods {
   };
   /** Adds it, or updates the library's copy: only if the file is still the `text` shown. */
   "share.add": { params: { repo: string; name: string; text: string }; result: { files: string[]; dropped_tools: string[]; version: number; export_error?: string } };
-  /** What sharing would write; `replaces` is a different file there now; `personal`: lines naming the user's home folder. */
-  "share.preview": { params: { name: string; repo: string }; result: { repo: string; path: string; same: boolean; replaces: string | null; personal: string[]; text: string } };
+  /** What sharing would write; `replaces` is a different file there now; `ignored`: git leaves that file out there; `personal`: lines naming the user's home folder. */
+  "share.preview": { params: { name: string; repo: string }; result: { repo: string; path: string; same: boolean; replaces: string | null; ignored: boolean; personal: string[]; text: string } };
   /** Writes the previewed `text` over the file seen (`replaces`). Nothing is committed. */
   "share.write": { params: { name: string; repo: string; text: string; replaces: string | null }; result: { path: string } };
   /** Starts a suggested change from the corrections in `session`. */

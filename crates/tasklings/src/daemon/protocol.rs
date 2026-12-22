@@ -1612,6 +1612,7 @@ mod tests {
                         "path": "/Users/me/project/.tasklings/fix-tests.toml",
                         "same": false,
                         "replaces": null,
+                        "ignored": false,
                         "personal": ["    \"Read /Users/me/notes.md\","],
                         "text": "format = 1\nname = \"fix-tests\"\n",
                     }),

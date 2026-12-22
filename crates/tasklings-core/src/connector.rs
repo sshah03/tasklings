@@ -17,12 +17,17 @@ pub const TOOLS: &str = "mcp__claude_ai_";
 /// A repository can name a server of its own alike; it can't say this.
 pub const SOURCE: &str = "claudeai";
 
-/// A read's name has one of these words…
+/// A read's name starts with one of these words, after the server's own
+/// (`slack_read_channel`)…
 const READS: &[&str] = &[
     "fetch", "find", "get", "list", "lookup", "read", "search", "view",
 ];
 
-/// …and none of these, whatever else it says (`get_or_create`,
+/// …or ends with one of these (`outlook_email_search`, `issue_read`). Not
+/// `list` or `view`, which there name the thing acted on (`destroy_list`).
+const READS_LAST: &[&str] = &["fetch", "get", "lookup", "read", "search"];
+
+/// …and has none of these, whatever else it says (`get_or_create`,
 /// `mark_as_read`).
 const ACTS: &[&str] = &[
     "accept",
@@ -33,6 +38,7 @@ const ACTS: &[&str] = &[
     "approve",
     "archive",
     "assign",
+    "attach",
     "authenticate",
     "batch",
     "book",
@@ -42,19 +48,26 @@ const ACTS: &[&str] = &[
     "close",
     "comment",
     "complete",
+    "convert",
     "copy",
     "create",
     "decline",
     "delete",
+    "destroy",
+    "detach",
     "disable",
+    "dismiss",
     "download",
     "draft",
     "duplicate",
     "edit",
     "enable",
+    "erase",
     "execute",
     "export",
+    "flag",
     "forward",
+    "grant",
     "import",
     "insert",
     "install",
@@ -69,6 +82,7 @@ const ACTS: &[&str] = &[
     "move",
     "mute",
     "new",
+    "notify",
     "open",
     "or",
     "patch",
@@ -76,12 +90,14 @@ const ACTS: &[&str] = &[
     "pin",
     "post",
     "publish",
+    "purge",
     "purchase",
     "push",
     "put",
     "react",
     "remove",
     "rename",
+    "reorder",
     "replace",
     "reply",
     "reset",
@@ -95,20 +111,25 @@ const ACTS: &[&str] = &[
     "send",
     "set",
     "share",
+    "snooze",
     "start",
     "stop",
     "submit",
     "subscribe",
     "sync",
+    "terminate",
+    "toggle",
     "trash",
     "trigger",
     "unarchive",
+    "unfollow",
     "unlabel",
     "unmark",
     "unsubscribe",
     "update",
     "upload",
     "upsert",
+    "wipe",
     "write",
 ];
 
@@ -144,9 +165,14 @@ pub fn reads(tool: &str) -> bool {
             && s.chars()
                 .all(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '-'))
     };
-    let words = words(name);
-    let has = |list: &[&str]| words.iter().any(|w| list.contains(&w.as_str()));
-    plain(server) && plain(name) && has(READS) && !has(ACTS)
+    let is =
+        |word: Option<&String>, list: &[&str]| word.is_some_and(|w| list.contains(&w.as_str()));
+    let (named, words) = (words(server), words(name));
+    let first = words.iter().find(|w| !named.contains(w));
+    plain(server)
+        && plain(name)
+        && (is(first, READS) || is(words.last(), READS_LAST))
+        && !words.iter().any(|w| is(Some(w), ACTS))
 }
 
 /// The connector tools `turns` used, each once, in order: those that read,
@@ -183,6 +209,10 @@ mod tests {
             "mcp__claude_ai_Notion__notion-search",
             "mcp__claude_ai_Linear__getIssue",
             "mcp__claude_ai_Slack__slack_read_channel",
+            "mcp__claude_ai_Microsoft_365__outlook_email_search",
+            "mcp__claude_ai_GitHub__issue_read",
+            "mcp__claude_ai_Google_Drive__google_drive_search",
+            "mcp__claude_ai_Shopify__get_order",
         ] {
             assert!(reads(tool), "{tool}");
         }
@@ -197,6 +227,11 @@ mod tests {
             "mcp__claude_ai_Database__query",
             "mcp__claude_ai_Claude_Docs__batch",
             "mcp__claude_ai_Gmail__reader",
+            // A read's word that names the thing acted on.
+            "mcp__claude_ai_Trello__destroy_list",
+            "mcp__claude_ai_Twitter__unfollow_list",
+            "mcp__claude_ai_Airtable__reorder_view",
+            "mcp__claude_ai_Slack__toggle_read",
             // Not a connector's, or not a tool's name.
             "mcp__gmail__search_threads",
             "mcp__claude_ai_Gmail",

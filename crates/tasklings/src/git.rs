@@ -44,6 +44,24 @@ pub fn run(dir: &Path, args: &[&str]) -> anyhow::Result<String> {
     checked(out, args).map(|out| String::from_utf8_lossy(&out.stdout).trim().to_owned())
 }
 
+/// Whether git leaves `path` out of commits in `dir` (one it already tracks
+/// isn't left out).
+pub fn ignores(dir: &Path, path: &Path) -> anyhow::Result<bool> {
+    let out = command(dir)
+        .args(["check-ignore", "-q", "--"])
+        .arg(path)
+        .output()
+        .context("running git check-ignore")?;
+    match out.status.code() {
+        Some(0) => Ok(true),
+        Some(1) => Ok(false),
+        _ => bail!(
+            "git check-ignore: {}",
+            String::from_utf8_lossy(&out.stderr).trim()
+        ),
+    }
+}
+
 /// A config value, `None` when it isn't set (git's exit 1); any other
 /// failure is an error, not an absent value.
 pub fn config(dir: &Path, key: &str) -> anyhow::Result<Option<String>> {

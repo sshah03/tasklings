@@ -21,7 +21,7 @@ use tasklings_core::spec::{self, Look, Taskling};
 use super::protocol::ErrorKind;
 use super::state::State;
 use super::{runs, tasklings};
-use crate::store;
+use crate::{git, store};
 
 /// The folder in a repository that holds its shared recipes.
 const DIR: &str = ".tasklings";
@@ -80,7 +80,12 @@ fn link(
 /// The repository this taskling was added from, for its page.
 pub fn added_from(state: &State, name: &str) -> Value {
     match links(state, name) {
-        Ok(links) if links.added => json!(links.repos.keys().next()),
+        Ok(links) if links.added => {
+            // One it's still in, if it was moved or cloned again.
+            let there = |repo: &&String| file_of(Path::new(repo), name).exists();
+            let mut repos = links.repos.keys();
+            json!(repos.clone().find(there).or_else(|| repos.next()))
+        }
         _ => Value::Null,
     }
 }
@@ -160,6 +165,8 @@ fn read(repo: &Path, name: &str) -> Result<Shared, ErrorKind> {
     file.take(FILE_MAX)
         .read_to_string(&mut text)
         .map_err(|e| wrong(e.to_string()))?;
+    // A checkout may have Windows line endings (`core.autocrlf`).
+    let text = text.replace("\r\n", "\n");
     let written = parse(&text).map_err(&wrong)?;
     let recipe = written.shared();
     if recipe.name != name {
@@ -230,6 +237,16 @@ fn standing(state: &State, repo: &Path, theirs: &Taskling) -> Result<Standing, E
     )
 }
 
+/// Links a repository that has the library's recipe, if it isn't already: a
+/// repository that was moved or cloned again keeps sending updates.
+fn keep_up(state: &State, repo: &Path, recipe: &Taskling) -> Result<(), ErrorKind> {
+    let known = links(state, &recipe.name)?;
+    if known.repos.get(&repo.display().to_string()) == Some(&spec::digest(recipe)) {
+        return Ok(());
+    }
+    link(state, &recipe.name, repo, recipe, false)
+}
+
 /// The recipes shared by the repositories the user has worked in here.
 /// Two checkouts with the same recipe list it once.
 pub fn list(state: &mut State) -> Result<Value, ErrorKind> {
@@ -262,8 +279,13 @@ pub fn list(state: &mut State) -> Result<Value, ErrorKind> {
             .collect();
         names.sort();
         for name in names.into_iter().take(PER_REPO) {
-            let row = read(&root, &name)
-                .and_then(|s| standing(state, &root, &s.recipe).map(|st| (s, st)));
+            let row = read(&root, &name).and_then(|s| {
+                let standing = standing(state, &root, &s.recipe)?;
+                if standing == Standing::Same {
+                    keep_up(state, &root, &s.recipe)?;
+                }
+                Ok((s, standing))
+            });
             rows.push(match row {
                 Ok((s, _)) if seen.contains(&s.recipe) => continue,
                 Ok((Shared { recipe, look, .. }, standing)) => {
@@ -277,7 +299,13 @@ pub fn list(state: &mut State) -> Result<Value, ErrorKind> {
                     seen.push(recipe);
                     row
                 }
-                Err(e) => json!({ "repo": root, "name": name, "problem": e.to_string() }),
+                Err(e) => {
+                    // The row says which file already.
+                    let why = e.to_string();
+                    let file = format!("{}: ", file_of(&root, &name).display());
+                    let why = why.strip_prefix(&file).unwrap_or(&why);
+                    json!({ "repo": root, "name": name, "problem": why })
+                }
             });
         }
     }
@@ -375,6 +403,7 @@ pub fn preview(state: &State, name: &str, given: &str) -> Result<Value, ErrorKin
         "same": there.as_deref() == Some(&text),
         "replaces": there.filter(|t| *t != text),
         // Lines that would tell others about this Mac.
+        "ignored": git::ignores(&repo, &file_of(&repo, name)).map_err(failed)?,
         "personal": text.lines().filter(|l| l.contains(&home)).collect::<Vec<_>>(),
         "text": text,
     }))

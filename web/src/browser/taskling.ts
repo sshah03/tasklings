@@ -1634,6 +1634,7 @@ export class TasklingPage {
             "div",
             { class: "fld", id: "share-preview" },
             h("p", { class: "mono c3 fpath" }, preview.path),
+            preview.ignored ? h("p", { class: "flat warn", id: "share-ignored" }, "Git ignores this file here, so committing won't include it. Add it with ", h("span", { class: "mono" }, "git add -f"), ", or change the ignore rule.") : null,
             preview.personal.length ? h("p", { class: "flat warn", id: "share-personal" }, "It names your home folder, which others will see and won't have: ", h("span", { class: "mono" }, preview.personal.map((l) => l.trim()).join(" ")), " Edit the recipe first if that matters.") : null,
             preview.same ? h("p", { class: "flat c2" }, "That file already has this recipe.") : preview.replaces !== null ? h("p", { class: "flat c2" }, "It replaces the file there now:") : null,
             preview.replaces !== null ? diffBlock(preview.replaces.trimEnd().split("\n"), preview.text.trimEnd().split("\n")) : h("pre", { class: "code" }, preview.text),

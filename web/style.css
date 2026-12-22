@@ -404,7 +404,7 @@ p.flat { margin: 0; }
 .btn.danger { background: var(--bad); border-color: var(--bad); color: var(--on-bad); }
 
 /* Tables: the library, a taskling's history and runs (as in the mock). */
-.tbl { overflow-x: auto; }
+.tbl { overflow-x: auto; container-type: inline-size; }
 .detail table:not(.tools) { border-collapse: collapse; width: 100%; }
 .detail th { font-size: 12px; font-weight: 500; color: var(--text-3); text-align: left; padding: 0 12px; height: 28px; border-bottom: 1px solid var(--line); white-space: nowrap; }
 .detail table:not(.tools) td { padding: 6px 12px; border-bottom: 1px solid var(--line); vertical-align: middle; }
@@ -416,14 +416,19 @@ tbody tr.click:hover, tbody tr.click:focus-within { background: rgba(127, 127, 1
 tr.click:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 td.sp { width: 32px; padding-right: 0; }
 .nm { font-weight: 600; display: flex; align-items: baseline; gap: 8px; }
-.job { color: var(--text-2); font-size: 12px; max-width: 440px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* Gives way as the window narrows, so a row's button stays in view. */
+.job { color: var(--text-2); font-size: 12px; max-width: clamp(120px, 100cqi - 390px, 440px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .job.bad { color: var(--bad); }
 .tag { font-size: 12px; font-weight: 500; }
 .dhead h1 .tag { margin-left: 8px; }
+td.where { overflow-wrap: anywhere; }
 td .btn.rowact { opacity: 0; }
 tr.click:hover .btn.rowact, tr.click:focus-within .btn.rowact { opacity: 1; }
 @media (hover: none) { td .btn.rowact { opacity: 1; } }
-@media (max-width: 760px) { .hide-sm { display: none; } }
+@media (max-width: 860px) {
+  .hide-sm { display: none; }
+  .job { max-width: clamp(120px, 100cqi - 200px, 440px); }
+}
 .warn { color: var(--warn); }
 .detail a { color: var(--accent); }
 p.lede { margin: -4px 0 8px; }

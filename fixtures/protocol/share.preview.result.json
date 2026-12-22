@@ -2,6 +2,7 @@
   "id": 63,
   "jsonrpc": "2.0",
   "result": {
+    "ignored": false,
     "path": "/Users/me/project/.tasklings/fix-tests.toml",
     "personal": [
       "    \"Read /Users/me/notes.md\","

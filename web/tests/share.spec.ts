@@ -58,6 +58,14 @@ test("a taskling is shared, looked over, added and updated", async ({ page }) =>
   await page.locator("#share-repo").fill(repo);
   await page.locator("#share-look").click();
   await expect(page.locator("#share-preview")).toContainText('name = "greenlight"');
+  await expect(page.locator("#share-ignored")).toHaveCount(0);
+  // Where git ignores the file, teammates would never get it.
+  writeFileSync(join(repo, ".git/info/exclude"), ".tasklings\n");
+  await page.locator("#share-look").click();
+  await expect(page.locator("#share-ignored")).toContainText("committing won't include it");
+  writeFileSync(join(repo, ".git/info/exclude"), "");
+  await page.locator("#share-look").click();
+  await expect(page.locator("#share-ignored")).toHaveCount(0);
   if (process.env["SHOTS"]) await page.screenshot({ path: join(process.env["SHOTS"], "30-share.png") });
   expect(existsSync(file)).toBe(false);
   // A different folder typed: what's shown no longer stands.
@@ -74,6 +82,14 @@ test("a taskling is shared, looked over, added and updated", async ({ page }) =>
   await open(page, bob);
   const row = page.locator('[data-shared="greenlight"]');
   await expect(row).toContainText("site");
+  // In the narrowest windows its button is still in view.
+  for (const width of [720, 861, 900]) {
+    await page.setViewportSize({ width, height: 800 });
+    const box = (await row.getByRole("button", { name: "Look it over" }).boundingBox())!;
+    const table = (await page.locator("#shared-list .tbl").boundingBox())!;
+    expect(box.x + box.width).toBeLessThanOrEqual(table.x + table.width);
+  }
+  await page.setViewportSize({ width: 1280, height: 720 });
   if (process.env["SHOTS"]) await page.screenshot({ path: join(process.env["SHOTS"], "31-shared-home.png") });
   await row.getByRole("button", { name: "Look it over" }).click();
   await expect(page.locator("#shared #permissions")).toContainText("Pre-approved");

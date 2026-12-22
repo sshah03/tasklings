@@ -406,7 +406,7 @@ export class Home {
     if (!rows.length && !this.sharedError) return null;
     const about = (s: SharedRow) =>
       "problem" in s
-        ? h("div", { class: "job bad" }, s.problem)
+        ? h("div", { class: "job bad", title: s.problem }, s.problem)
         : s.standing === "taken"
           ? h("div", { class: "job" }, "You already have another taskling or skill with this name.")
           : h("div", { class: "job" }, s.description);
@@ -430,7 +430,7 @@ export class Home {
                 { "data-shared": s.name },
                 h("td", { class: "sp" }, mascot(!("problem" in s) && s.look ? safeLook(s.look, defaultLook(s.name)) : defaultLook(s.name), "mini")),
                 h("td", {}, h("div", { class: "nm" }, s.name), about(s)),
-                h("td", { class: "c2 hide-sm mono", title: s.repo }, folderName(s.repo)),
+                h("td", { class: "c2 hide-sm mono where", title: s.repo }, folderName(s.repo)),
                 h("td", { class: "act" }, "problem" in s || s.standing === "taken" ? null : h("button", { class: "btn", type: "button", onclick: () => void this.look(s) }, s.standing === "update" ? "See update" : "Look it over")),
               ),
             ),
