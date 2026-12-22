@@ -128,11 +128,23 @@ test("a run asks before publishing, and publishes what the user approves", async
   await page.locator("#run").click();
   await page.locator("#run-repo").fill(repo);
   await page.locator("#run-input-package").fill("web");
+  // Until its terminal is there, the page says only that it's starting: not
+  // Home, and not that it ended.
+  await page.evaluate(() => {
+    const seen = new Set<string>();
+    Object.assign(window, { seen });
+    new MutationObserver(() => {
+      if (document.querySelector("main")?.textContent?.includes("Open Claude Code in")) seen.add("Home");
+      const notice = document.querySelector("#notice")?.textContent;
+      if (notice) seen.add(notice);
+    }).observe(document.body, { subtree: true, childList: true });
+  });
   await page.locator("#start-run").click();
   await expect(page.locator(".bar .meta")).toHaveText(/^tl\/greenlight\//);
   // Named after its taskling, not its first prompt (Tasklings' instructions).
   await expect(page.locator(".bar h1")).toHaveText("greenlight");
   await expect(page.locator("#terminal")).toBeVisible();
+  expect(await page.evaluate(() => [...(window as unknown as { seen: Set<string> }).seen])).toEqual(["Starting…"]);
   await expect(page.locator("#stop-run")).toBeVisible();
   await expect(page.locator("#done-run")).toBeVisible();
   const [run] = JSON.parse(tasklings("rpc", "run.list")).runs;
@@ -142,18 +154,18 @@ test("a run asks before publishing, and publishes what the user approves", async
   );
 
   // The agent commits and asks.
-  // Long enough that the patch, opened, is taller than the card.
-  writeFileSync(join(run.worktree, "fix.txt"), "fixed\n" + "and more\n".repeat(80));
+  // Long enough that the patch, opened, is taller than the card, and wider.
+  writeFileSync(join(run.worktree, "fix.txt"), "fixed\n" + "and more\n".repeat(80) + "wide ".repeat(120) + "\n");
   git(run.worktree, "add", ".");
   git(run.worktree, "commit", "--quiet", "-m", "Fix the flaky test");
   const bridge = new Bridge(run.id);
   await bridge.call("initialize", { protocolVersion: "2025-11-25", capabilities: {}, clientInfo: { name: "test", version: "1" } });
-  let answer = bridge.checkpoint("Fixed the flaky test.");
+  let answer = bridge.checkpoint("Fixed the flaky test in `total()`.");
   const card = page.locator("#checkpoint");
   await expect(card).toContainText("Ready to publish");
   // It asked to publish: approving or sending back decides, not Done.
   await expect(page.locator("#done-run")).toBeHidden();
-  await expect(card).toContainText("Fixed the flaky test.");
+  await expect(card.locator(".summary code")).toHaveText("total()");
   // Its own marker: an approval, not a prompt in a terminal.
   await expect(page.locator(".session .dot.approve")).toHaveAttribute("aria-label", "Waiting for your approval");
   await expect(page.locator("#next-waiting")).toHaveText("1 waiting");

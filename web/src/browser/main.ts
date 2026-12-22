@@ -12,7 +12,7 @@ import { HatchFlow } from "./hatch.js";
 import { mascot } from "./look.js";
 import { Palette } from "./palette.js";
 import type { Command } from "./palette.js";
-import { prose } from "./prose.js";
+import { inline, prose } from "./prose.js";
 import { SettingsSheet } from "./settings.js";
 import { desktop, openLinksOutside, type Shell } from "./shell.js";
 import { TasklingPage } from "./taskling.js";
@@ -42,6 +42,8 @@ let library: TasklingRow[] = [];
 let page: TasklingPage | null = null;
 let shown = "";
 let selected: string | null = null;
+/** A run just started here, by its session, until its terminal shows. */
+let startingRun: string | null = null;
 let attached: Attached | null = null;
 let flow: HatchFlow | null = null;
 let palette: Palette | null = null;
@@ -842,7 +844,7 @@ function checkpointCard(run: Run): HTMLElement | null {
         ? [h("p", {}, `Publishing ${short} ${run.publish === "branch" ? "onto" : "on"} ${destination(run)}…`)]
         : [
             h("p", {}, h("strong", {}, "Ready to publish"), " ", h("code", {}, short)),
-            h("p", { class: "summary" }, c.summary),
+            h("p", { class: "summary" }, ...inline(c.summary)),
             c.state === "interrupted" ? h("p", { class: "note bad" }, "Publishing was interrupted.") : null,
             c.untracked?.length
               ? h("p", { class: "note" }, `Not in the commit (untracked): ${c.untracked.join(", ")}`)
@@ -1044,6 +1046,20 @@ function renderChrome(): void {
 
 function renderSession(): void {
   const entry = sessions.find((s) => s.id === selected);
+  if (entry?.live && startingRun === entry.id) startingRun = null;
+  if (startingRun !== null && startingRun === selected) {
+    // The run and its terminal reach this page separately: until both have,
+    // it's neither Home nor a run that ended.
+    const status = [...runs.values()].find((r) => r.session === startingRun)?.status ?? "starting";
+    if (status === "starting" || status === "running") {
+      attached?.dispose();
+      attached = null;
+      dropHome();
+      main.replaceChildren(h("p", { id: "notice" }, "Starting…"));
+      return;
+    }
+    startingRun = null;
+  }
   if (!entry) {
     attached?.dispose();
     attached = null;
@@ -1225,6 +1241,7 @@ function showTaskling(name: string): void {
 /** A run started: show its terminal, which appears with the next sessions update. */
 function showRun(session: string, folder: boolean): void {
   const name = page?.name;
+  startingRun = session;
   select(session);
   if (name) say(folder ? `Started ${name} in its own folder` : `Started ${name} in its own worktree`);
 }
