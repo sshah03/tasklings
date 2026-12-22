@@ -22,7 +22,7 @@
   <a href="./AGENTS.md">Contributing</a>
 </p>
 
-https://github.com/user-attachments/assets/c9de94f7-a98a-45ae-8722-200a6ea4da1d
+https://github.com/user-attachments/assets/bc6bccc3-2422-4814-b607-f17c9a51ce55
 
 Work with Claude Code in Tasklings' terminals as usual. When a session does something you'll want again, hatch it: Tasklings reads the session, drafts a recipe, asks you a few questions about what it couldn't tell, and installs it as a Claude Code skill. Next time, run it on a new repo or folder and approve the result.
 
