@@ -20,6 +20,18 @@ fn run(args: &[&str], path: Option<&Path>) -> Output {
     cmd.output().expect("run tasklings")
 }
 
+/// `tasklings doctor` with only the tools in `dir`, which is also the
+/// user's home: what it says about Codex depends on what's in there.
+fn doctor(dir: &Path) -> Output {
+    Command::new(BIN)
+        .arg("doctor")
+        .env("PATH", dir)
+        .env("HOME", dir)
+        .env_remove("CODEX_HOME")
+        .output()
+        .expect("run tasklings doctor")
+}
+
 fn stdout(output: &Output) -> String {
     String::from_utf8(output.stdout.clone()).expect("utf-8 stdout")
 }
@@ -138,7 +150,14 @@ fn doctor_reports_every_tool_when_all_present() {
     stub_tool(&dir, "git", "git version 2.52.0");
     stub_tool(&dir, "gh", "gh version 2.86.0 (2026-01-21)");
 
-    let out = run(&["doctor"], Some(&dir));
+    // Codex isn't run before it has sessions.
+    let out = doctor(&dir);
+    assert!(out.status.success());
+    let codex = "ok       codex   installed (no Codex sessions yet)\n";
+    assert!(stdout(&out).contains(codex), "{}", stdout(&out));
+
+    fs::create_dir_all(dir.join(".codex/sessions")).unwrap();
+    let out = doctor(&dir);
     assert!(out.status.success());
     assert_eq!(
         stdout(&out),
@@ -160,7 +179,7 @@ fn doctor_fails_when_a_required_tool_is_missing() {
     stub_tool(&dir, "claude", "2.1.327 (Claude Code)");
     stub_tool(&dir, "git", "git version 2.52.0");
 
-    let out = run(&["doctor"], Some(&dir));
+    let out = doctor(&dir);
     assert!(!out.status.success());
     assert_eq!(
         stdout(&out),
@@ -183,7 +202,7 @@ fn doctor_counts_a_tool_that_hangs_as_missing() {
     stub_tool(&dir, "tmux", "tmux 3.6a");
     stub_tool(&dir, "git", "git version 2.52.0");
     let started = std::time::Instant::now();
-    let out = run(&["doctor"], Some(&dir));
+    let out = doctor(&dir);
     assert!(started.elapsed() < std::time::Duration::from_secs(20));
     assert!(
         stdout(&out).starts_with("missing  claude  required\n"),
