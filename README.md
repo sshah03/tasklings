@@ -10,6 +10,7 @@
 <p align="center">Turn a coding-agent session that went well into an agent you can run again.</p>
 
 <p align="center">
+  <a href="https://github.com/sshah03/tasklings/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/sshah03/tasklings/ci.yml?branch=master&amp;label=tests" alt="Tests" /></a>
   <a href="./LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-3E8E86" alt="License: Apache-2.0" /></a>
   <img src="https://img.shields.io/badge/platform-macOS-3E8E86" alt="Platform: macOS" />
   <img src="https://img.shields.io/badge/runs-Claude%20Code-3E8E86" alt="Runs Claude Code" />
